@@ -1,6 +1,6 @@
 # [IcoMoon 新版怎样保存、备份和恢复本地项目，异常时有什么保障？](https://github.com/xialichen/IconKiln/issues/17)
 
-2026-12-11 · [图铸首版产品与技术规格决策地图](https://github.com/xialichen/IconKiln/issues/1) · 范围为 [IcoMoon 新版 Beta](https://icomoon.io/docs) 的公开资料。下文区分官方说明、浏览器限制和待复验项，不含界面实测。
+2026-12-11 · [图铸首版产品与技术规格决策地图](https://github.com/xialichen/IconKiln/issues/1) · 对照 [IcoMoon 新版 Beta](https://icomoon.io/docs) 的本机项目。官方资料和浏览器规范先列出各自能证明的范围，文末单列界面复验与图铸的决定。
 
 **要接着编辑原项目，先找当前浏览器中的记录。需要迁移时，官方提供单项目 JSON，包含近期撤销和重做历史。若只剩导出包，可尝试用随包 JSON 找回图标，完整设置和历史能否回来要另行核对。** [新版文档 · Projects、Export Panel](https://icomoon.io/docs) · [新版 FAQ · 项目丢失](https://icomoon.io/faq)
 
@@ -29,7 +29,17 @@
 | 两个标签页打开同一项目 | 浏览器可用独占锁协调写入。IcoMoon 公开说明涉及共享项目的权限，未说明本机第二页是否只读、怎样同步或防止旧版本覆盖。[W3C Web Locks](https://www.w3.org/TR/web-locks/#api-lock-manager-request) · [新版文档 · Live Collaboration](https://icomoon.io/docs) |
 | 空间不足或写入失败 | 浏览器写入可能因配额不足失败。IcoMoon 未说明失败提示、重试或备份是否含尚未写入的改动。刷新后历史仍在，只能证明正常重载的行为。[W3C IndexedDB 事务](https://www.w3.org/TR/IndexedDB-3/#transaction-lifecycle) · [新版发布说明](https://icomoon.io/news/new-app-beta) |
 
+## 本机空白项目的界面复验
+
+[操作记录](https://github.com/xialichen/IconKiln/issues/17#issuecomment-7622453399)使用临时几何图标留下的历史。在 Projects 页观察到默认按修改时间排序，也可以按名称、创建时间或颜色排序和反转顺序。每个项目都能单独保存，页面提醒本机数据可能丢失。
+
+甲、乙两页打开同一项目。乙从空白重做到四枚图标，刷新后四枚仍在。甲仍显示初始版本。甲切到把 `home` 改为 `house` 的历史位置，乙刷新后看到了这个位置。最后两页都回到了空白版本。这个路径中两页都能操作历史，未观察到第二页强制只读或即时同步。
+
+这次没有同时提交两次写入、清空站点数据、删除整个项目或制造配额不足。下载期间浏览器连接中断，未完成项目文件回导。不能据此推断 IcoMoon 如何处理冲突、同名恢复或保存失败。
+
 ## 对图铸已有约定的影响
 
 - **核对前端引用。** 新版默认从 Unicode 私用区分配码位，也允许手动调整。字体回导可取回码位、连字及文件中已有的名称，但轮廓可能经过近似处理。恢复后可对照原图标名称、SVG 文件名、CSS 类名与字体码位，再比较替换前后的图形。按名称替换的行为无法证明删除后码位永不复用。[新版文档 · Fonts、Importing Fonts、Replacing Glyphs](https://icomoon.io/docs)
-- **沿用已决边界。** 图铸已定先展示项目列表、按单项目备份、恢复为独立副本、确认删除后靠备份找回。还要单独验证同项目第二页只读、接手时重读最新内容，以及第 30 枚写入失败时仍能从页面备份 30 枚。上述资料不足以证明 IcoMoon 也满足这些条件。[项目要怎样保存，才能在下周继续维护？](https://github.com/xialichen/IconKiln/issues/2#issuecomment-7609170779) · [浏览器本地写入与单标签页编辑能提供哪些保证？](https://github.com/xialichen/IconKiln/issues/15#issuecomment-7609328844)
+- **名称与码位。** [重名和码位实测](https://github.com/xialichen/IconKiln/issues/3#issuecomment-7616619170)中，默认导入同名图标会追加数字，开启按名称匹配替换会保留原码位。删除后 IcoMoon 曾重新使用刚空出的码位。图铸明确禁止将其分配给其他图标，详见[改名、替换或删除图标后，前端原有引用应该怎样变化？](https://github.com/xialichen/IconKiln/issues/3#issuecomment-7617663998)。
+- **保存与恢复。** [项目要怎样保存，才能在下周继续维护？](https://github.com/xialichen/IconKiln/issues/2#issuecomment-7609170779)已按本次复核调整。首次使用进入空项目，允许多页编辑，旧页不得静默覆盖新版本。单项目 JSON 恢复为独立项目，随包 JSON 只带回本次交付的图标。写入第 30 枚失败时仍要能从页面备份 30 枚。这些保护措施是图铸的验收条件。
+- **浏览器限制。** [浏览器本地写入与单标签页编辑能提供哪些保证？](https://github.com/xialichen/IconKiln/issues/15#issuecomment-7622492064)说明了当前适用范围。独占锁可以协调写入，首版无需让第二页始终只读。
