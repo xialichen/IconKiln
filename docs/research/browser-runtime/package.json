@@ -1,0 +1,14 @@
+{
+  "name": "iconkiln-browser-research",
+  "private": true,
+  "version": "0.0.0",
+  "description": "图铸首版浏览器能力验证，仅合成样本",
+  "dependencies": {
+    "canvaskit-wasm": "0.42.0",
+    "css-tree": "3.1.0",
+    "esbuild": "0.27.3",
+    "fflate": "0.8.2",
+    "pyodide": "314.0.8",
+    "saxen": "12.1.0"
+  }
+}
