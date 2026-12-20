@@ -3,6 +3,7 @@ from io import BytesIO
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.cu2quPen import Cu2QuPen
+from fontTools.pens.reverseContourPen import ReverseContourPen
 from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
@@ -17,18 +18,33 @@ def build_font(rows, cmap, is_ttf):
     def finish(pen):
         return pen.glyph() if is_ttf else pen.getCharString()
 
-    glyphs = {'.notdef': finish(new_pen())}
-    for row in rows:
+    def glyph(path, box):
         pen = new_pen()
-        if row['path']:
+        if path:
             # 按视口等比居中到字框，SVG 向下的 Y 轴翻转为字体中向上的 Y 轴。
-            x, y, w, h = row['box']
+            x, y, w, h = box
             scale = 1000 / max(w, h)
             dx = 500 - (x + w / 2) * scale
             dy = 350 + (y + h / 2) * scale
             writer = Cu2QuPen(pen, max_err=0.5) if is_ttf else pen
-            parse_path(row['path'], TransformPen(writer, (scale, 0, 0, -scale, dx, dy)))
-        glyphs[cmap[row['codepoint']]] = finish(pen)
+            target = TransformPen(writer, (scale, 0, 0, -scale, dx, dy))
+            for reverse, contours in enumerate(path):
+                if contours:
+                    parse_path(contours, ReverseContourPen(target) if reverse else target)
+        return finish(pen)
+
+    glyphs = {'.notdef': finish(new_pen())}
+    layers, palette = {}, {}
+    for row in rows:
+        name = cmap[row['codepoint']]
+        glyphs[name] = glyph(row['path'], row['box'])
+        # 基础字形保留单色并集，按绘制顺序附加的图层不进入 cmap。
+        for i, layer in enumerate(row['layers']):
+            component = f'{name}.layer{i}'
+            glyphs[component] = glyph(layer['path'], row['box'])
+            rgba = tuple(v / 255 for v in layer['color'])
+            index = palette.setdefault(rgba, len(palette))
+            layers.setdefault(name, []).append((component, index))
 
     fb = FontBuilder(1000, isTTF=is_ttf)
     fb.setupGlyphOrder(list(glyphs))
@@ -44,6 +60,9 @@ def build_font(rows, cmap, is_ttf):
                        'psName': 'IconKiln', 'fullName': 'IconKiln'})
     fb.setupOS2(sTypoAscender=850, sTypoDescender=-150, usWinAscent=850, usWinDescent=150)
     fb.setupPost()
+    if layers:
+        fb.setupCOLR(layers, version=0)
+        fb.setupCPAL([list(palette)])
     fb.font.recalcTimestamp = False
     fb.font['head'].created = fb.font['head'].modified = 3800000000
     return fb.font
