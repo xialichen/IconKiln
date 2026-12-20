@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, FileUp, Image, X } from 'lucide-react'
 import type { Icon } from '../projects/project'
-import { checkSvgs, svgImage } from '../svg/check'
+import { checkSources, svgImage } from '../svg/check'
 import { useFileDrop } from './useFileDrop'
 import { planImport, type ImportItem } from './addIcon'
 
@@ -17,29 +17,41 @@ function fileName(file: File) {
   return file.name.replace(/\.svg$/i, '').trim() || 'icon'
 }
 
-function summary(plan: ImportItem[]) {
+function summary(plan: ImportItem[], pending = 0) {
   const skipped = plan.filter(item => 'error' in item).length
   const replaced = plan.filter(item => item.replaceIndex !== undefined).length
-  return '新增 ' + (plan.length - skipped - replaced) + ' 枚，替换 ' + replaced + ' 枚，跳过 ' + skipped + ' 项'
+  return '新增 ' + (plan.length - skipped - replaced) + ' 枚，替换 ' + replaced + ' 枚，跳过 ' + (skipped - pending) + ' 项' +
+    (pending ? '，待确认 ' + pending + ' 项（默认跳过）' : '')
 }
 
 function action(item: ImportItem) {
   return (item.replaceIndex === undefined ? '新增 ' : '替换 ') + item.name
 }
 
-function ImportRows({ plan }: { plan: ImportItem[] }) {
+function ImportRows({ plan, pending, review }: {
+  plan: ImportItem[]
+  pending?: Map<number, ImportItem>
+  review?: (index: number) => ReactNode
+}) {
   return (
     <ul className="import-rows" aria-label="导入明细">
-      {plan.map((item, index) => (
-        <li key={index}>
-          {'svg' in item ? <img loading="lazy" src={svgImage(item.svg)} alt="" width={32} height={32} /> :
-            <Image size={22} aria-hidden />}
-          <div>
-            <span>{item.source}</span>
-            {'error' in item ? <p>跳过 · {item.error}</p> : <strong className={item.replaceIndex !== undefined ? 'replace' : ''}>{action(item)}</strong>}
-          </div>
-        </li>
-      ))}
+      {plan.map((item, index) => {
+        const preview = pending?.get(index) ?? item
+        return (
+          <li key={index}>
+            {'svg' in preview ? <img loading="lazy" src={svgImage(preview.svg)} alt={preview.warning ? '处理后预览' : ''} width={36} height={36} /> :
+              <Image size={22} aria-hidden />}
+            <div>
+              <span>{item.source}</span>
+              {pending?.has(index) ? <strong className="replace">待确认</strong> :
+                'error' in item ? <p>跳过 · {item.error}</p> :
+                <strong className={item.replaceIndex !== undefined ? 'replace' : ''}>{action(item)}</strong>}
+              {'svg' in preview && preview.note && <small>{preview.note}</small>}
+              {review?.(index)}
+            </div>
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -66,15 +78,22 @@ export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }:
   const [input, setInput] = useState<string | File[]>(initialFiles ?? '')
   const [results, setResults] = useState<ImportItem[]>([])
   const [match, setMatch] = useState(false)
+  const [accepted, setAccepted] = useState(new Set<number>())
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState<string>()
   const files = typeof input === 'string' ? [] : input
-  const multiple = files.length > 1
+  const multiple = files.length > 1 || results.length > 1
   const items = !multiple && results.length
     ? [{ ...results[0], name: target?.name || name.trim() || 'icon' }]
     : results
-  const plan = target ? items : planImport(icons, items, match)
-  const first = plan[0]
+  const pending = new Map<number, ImportItem>()
+  const eligible = items.map((item, index) => {
+    if ('error' in item || !item.warning || accepted.has(index)) return item
+    pending.set(index, item)
+    return { source: item.source, name: item.name, error: '未采用处理后的图形。' }
+  })
+  const plan = target ? eligible : planImport(icons, eligible, match)
+  const first = items[0]
   const svg = first && 'svg' in first ? first.svg : undefined
   const issue = error || (!multiple && first && 'error' in first ? first.error : undefined)
   useEffect(() => { dialog.current?.showModal() }, [])
@@ -83,28 +102,37 @@ export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }:
     const controller = new AbortController()
     const timer = setTimeout(async () => {
       const sources = typeof input === 'string' ? [input] : input
-      const checked = await checkSvgs(sources, controller.signal, done => {
+      const checked = await checkSources(sources, controller.signal, done => {
         if (!controller.signal.aborted && done % 10 === 0) setProgress(done)
       })
       if (controller.signal.aborted) return
-      setResults(checked.map((result, index) => {
+      if (target && checked[0]?.length > 1) {
+        setError('替换图形时请提供单枚图标的 SVG。')
+        return
+      }
+      if (!target && checked.length === 1 && checked[0].length === 1 && checked[0][0].symbol) {
+        setName(checked[0][0].symbol)
+      }
+      setResults(checked.flatMap((group, index) => {
         const source = sources[index]
-        return {
-          name: typeof source === 'string' ? 'icon' : fileName(source),
-          source: typeof source === 'string' ? 'SVG 源码' : source.name,
+        const label = typeof source === 'string' ? 'SVG 源码' : source.name
+        return group.map(result => ({
+          name: result.symbol || (typeof source === 'string' ? 'icon' : fileName(source)),
+          source: result.symbol ? label + ' · ' + result.symbol : label,
           ...result,
-        }
+        }))
       }))
     }, typeof input === 'string' ? 180 : 0)
     return () => {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [input])
+  }, [input, target])
 
   function change(next: File[] | string) {
     if (next === input) return
     setResults([])
+    setAccepted(new Set())
     setProgress(0)
     setError(undefined)
     setInput(next)
@@ -125,6 +153,25 @@ export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }:
     if (message) setError(message)
   }
 
+  function review(index: number) {
+    const item = items[index]
+    if (!item || 'error' in item || !item.warning) return
+    return (
+      <div className="import-review">
+        <p>{item.warning}</p>
+        <label>
+          <input type="checkbox" checked={accepted.has(index)} onChange={event => {
+            const next = new Set(accepted)
+            if (event.target.checked) next.add(index)
+            else next.delete(index)
+            setAccepted(next)
+          }} />
+          采用「{item.name}」处理后的图形
+        </label>
+      </div>
+    )
+  }
+
   const title = target ? '替换「' + target.name + '」的图形' : '导入 SVG'
   return (
     <dialog {...drop} className="import-svg" ref={dialog} aria-label={title} onCancel={onCancel}>
@@ -134,18 +181,18 @@ export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }:
       </div>
       <label className="import-file">
         <FileUp size={20} aria-hidden />
-        <span>{multiple ? '已选择 ' + files.length + ' 份文件' : files[0]?.name || (target ? '选择文件或拖入一份 SVG' : '选择文件或拖入多份 SVG')}</span>
+        <span>{files.length > 1 ? '已选择 ' + files.length + ' 份文件' : files[0]?.name || (target ? '选择文件或拖入一份 SVG' : '选择文件或拖入多份 SVG')}</span>
         <input type="file" multiple={!target} aria-label="选择文件" accept=".svg,image/svg+xml" onChange={event => {
           const selected = Array.from(event.target.files ?? [])
           if (selected.length) change(selected)
           event.target.value = ''
         }} />
       </label>
-      {!multiple && <label>或粘贴 SVG 源码
+      {files.length <= 1 && <label>或粘贴 SVG 源码
         <textarea spellCheck={false} value={typeof input === 'string' ? input : ''} rows={4}
           placeholder={'<svg viewBox="0 0 24 24"> … </svg>'} onChange={event => change(event.target.value)} />
       </label>}
-      {multiple ? <ImportRows plan={plan} /> :
+      {multiple ? <ImportRows plan={plan} pending={pending} review={review} /> :
         <div className={target ? 'import-preview compare-svg' : 'import-preview'}>
           {target && (
             <>
@@ -163,9 +210,12 @@ export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }:
             <input value={name} placeholder="icon" onChange={event => setName(event.target.value)} />
           </label>}
         </div>}
+      {!multiple && first && 'svg' in first && first.note && <p>{first.note}</p>}
+      {!multiple && review(0)}
       {!target && <label className="import-match">
         <input type="checkbox" aria-label="按名称匹配替换" aria-describedby="match-case" checked={match} onChange={event => {
           setMatch(event.target.checked)
+          setAccepted(new Set())
           setError(undefined)
         }} />
         按名称匹配替换
@@ -173,9 +223,10 @@ export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }:
       </label>}
       {issue ? <p role="alert">{issue}</p> :
         <p role="status">{input && !plan.length ? '正在检查 SVG… ' + progress + ' / ' + (files.length || 1) :
-          multiple ? summary(plan) :
+          multiple ? summary(plan, pending.size) :
+          pending.size ? '待确认 · 采用前不会更改图标库。' :
           target ? '仅替换图形，名称和字体码位保持不变。' :
-          first ? action(first) : '仅在本机检查，确认入库后分配字体码位。'}</p>}
+          first ? action(plan[0]) : '仅在本机检查，确认入库后分配字体码位。'}</p>}
       <div className="import-actions">
         <button className="lib-action" onClick={onCancel}>取消</button>
         <button className="lib-action primary" disabled={!plan.some(item => 'svg' in item)} onClick={adopt}>

@@ -15,12 +15,16 @@ function describe(node: HistoryNode, nodes: HistoryNode[]) {
   }
   const changes = after.filter((icon, index) => {
     const original = before[index]
-    return original?.id !== icon.id || original.name !== icon.name || original.svg !== icon.svg
+    return original?.id !== icon.id || original.name !== icon.name || original.svg !== icon.svg ||
+      !!original.marked !== !!icon.marked
   })
   const icon = changes[0]
   if (changes.length > 1) return { label: '批量更新 ' + changes.length + ' 枚图标', icon }
   if (!icon) return { label: '更新图标库', icon }
   const original = before.find(item => item.id === icon.id)
+  if (original && !!original.marked !== !!icon.marked) {
+    return { label: (icon.marked ? '标记 ' : '取消标记 ') + icon.name, icon }
+  }
   const action = !original ? '入库 ' : original.name !== icon.name ? '改名为 ' : '替换 '
   return { label: action + icon.name, icon }
 }

@@ -5,6 +5,7 @@ export interface Icon {
   name: string
   svg: string
   codepoint: number
+  marked?: boolean
 }
 
 export const projectColors = [
@@ -18,6 +19,17 @@ export const projectColors = [
 
 type ProjectColor = typeof projectColors[number]['id']
 
+export interface ExportSettings {
+  scope: 'all' | 'selected' | 'marked' | 'unmarked'
+  prefix: string
+  suffix: string
+  codepointSuffix: boolean
+}
+
+export const defaultExportSettings: ExportSettings = {
+  scope: 'all', prefix: '', suffix: '', codepointSuffix: false,
+}
+
 export interface Project {
   id: string
   name: string
@@ -26,6 +38,7 @@ export interface Project {
   updatedAt: number
   revision: number
   icons: Icon[]
+  exportSettings?: ExportSettings
   codepoints: Record<number, string>
   history?: ProjectHistory
 }

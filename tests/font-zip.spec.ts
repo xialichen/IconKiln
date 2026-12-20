@@ -63,6 +63,30 @@ test('选用图标字体才准备同源工具，准备期间可入库，失败�
   }
 })
 
+test('切换范围同步更新字体包和示例，空范围禁用下载', async ({ page }, info) => {
+  test.setTimeout(60_000)
+  await page.goto('/')
+  await add(page, 'house', house)
+  await add(page, 'dot', dot)
+  await page.getByRole('button', { name: '标记 house' }).click()
+  await page.getByRole('button', { name: /导出设置/ }).click()
+  await page.getByRole('button', { name: '图标字体' }).click()
+  const button = page.getByRole('button', { name: '下载字体 ZIP' })
+  await expect(button).toBeEnabled({ timeout: 30_000 })
+  await page.getByRole('radio', { name: '当前选中' }).check()
+  await expect(button).toBeDisabled()
+  await page.getByRole('checkbox', { name: '选中 dot' }).check()
+  for (const [scope, name, codepoint] of [['当前选中', 'dot', 0xf002], ['已标记', 'house', 0xf001]] as const) {
+    await page.getByRole('radio', { name: scope }).check()
+    const zip = await download(page, '下载字体 ZIP', info.outputPath(name + '.zip'))
+    expect(JSON.parse(strFromU8(zip['icons.json'])).icons).toEqual([
+      { name, codepoint, svg: await librarySvg(page, name) },
+    ])
+    expect(strFromU8(zip['demo.html'])).toContain('U+' + codepoint.toString(16).toUpperCase())
+    expect(strFromU8(zip['demo.html'])).not.toContain(name === 'dot' ? 'U+F001' : 'U+F002')
+  }
+})
+
 async function librarySvg(page: Page, name: string) {
   await page.getByRole('button', { name: '查看 ' + name, exact: true }).click()
   const src = await page.getByRole('region', { name: '图标详情' }).getByRole('img').getAttribute('src')
