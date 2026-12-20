@@ -19,6 +19,10 @@
   box-shadow: inset 0 1px #ffffff36, 0 1px 2px #a32c0924;
 }
 .lib-action.primary:hover { background: #c73d08 }
+.lib-action.remove-icon { color: #b43724; padding: 9px }
+.lib-action.remove-icon:hover { background: #fff0ec }
+.lib-action.danger { background: #b43724; border-color: transparent; color: white }
+.lib-action.danger:hover { background: #952d1c }
 .lib-action:disabled { cursor: default; opacity: .55 }
 .empty .lib-action { margin-top: 24px; padding: 9px 22px }
 .library-tools .lib-action { margin-left: auto }
@@ -64,12 +68,37 @@
 .icon-details {
   border-top: 1px solid var(--line);
   padding: 18px 24px;
+  flex-wrap: wrap;
 }
-.icon-details > div { min-width: 0 }
-.icon-details h3 { font-size: 16px; margin-bottom: 4px }
+.icon-details > div { min-width: 0; max-width: 100% }
+.icon-details > img + div { max-width: calc(100% - 88px) }
+.icon-details h3 { font-size: 16px }
+.icon-name { display: flex; gap: 4px; align-items: center; margin-bottom: 4px }
+.icon-name input {
+  min-width: 0;
+  width: 220px;
+  border: 1px solid #d9d9d7;
+  border-radius: 6px;
+  padding: 5px 9px;
+}
+.icon-name button {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  padding: 7px;
+}
+.icon-name button:hover { color: var(--ink); background: #f6f6f5 }
+.icon-name button[type=submit] { color: #18855e }
+.icon-name button:disabled { cursor: default; opacity: .45 }
+.icon-name input[aria-invalid=true] { border-color: #b43724; outline-color: #f5baaa }
+#rename-error { color: #b43724; font-size: 13px; margin-bottom: 4px }
 .icon-details span, .import-svg p { color: var(--muted); font-size: 13px }
 .icon-details code { color: var(--ink); padding-left: 6px }
-.copy-svg { display: flex; align-items: center; gap: 12px; margin-left: auto }
+.icon-actions, .copy-svg { display: flex; align-items: center; flex-wrap: wrap; gap: 10px }
+.icon-actions { margin-left: auto }
 .copy-svg label { color: var(--muted); font-size: 13px }
 .copy-svg textarea { display: block; font-family: Consolas, monospace; width: 100% }
 .icon-details img, .icon-preview {
@@ -87,7 +116,7 @@
   color: #9d9d9b;
 }
 
-.import-svg {
+.import-svg, .delete-icon {
   padding: 24px;
   width: min(480px, 94vw);
   border: 1px solid var(--line);
@@ -95,9 +124,12 @@
   color: var(--ink);
   box-shadow: 0 20px 72px #30231530;
 }
-.import-svg::backdrop { background: #241f194d }
+.import-svg::backdrop, .delete-icon::backdrop { background: #241f194d }
+.delete-icon h2 { margin-bottom: 12px; overflow-wrap: anywhere; font-size: 19px }
+.delete-icon p { color: var(--muted) }
+.delete-icon code { color: var(--ink) }
 .import-title { justify-content: space-between; margin-bottom: 22px }
-.import-title h2 { margin: 0; font-size: 19px }
+.import-title h2 { margin: 0; font-size: 19px; overflow-wrap: anywhere }
 .import-title button { color: var(--muted); border: none; padding: 6px; min-height: 30px }
 .import-svg label { display: block; font-weight: 550; font-size: 13px }
 .import-svg .import-file {
@@ -127,6 +159,8 @@
 }
 .import-svg textarea { font-family: Consolas, monospace; display: block; resize: vertical }
 .import-preview { margin: 18px 0 12px; gap: 12px }
+.compare-svg { justify-content: center; color: var(--muted); gap: 18px }
+.compare-svg + p { text-align: center }
 .import-preview label { flex: 1 }
 .import-svg [role=alert] { color: #b43724 }
 .import-actions {
