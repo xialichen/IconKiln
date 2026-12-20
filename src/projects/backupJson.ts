@@ -59,8 +59,10 @@ function checkStructure(text: string) {
   }
 }
 
-export async function readBackupJson(file: File): Promise<unknown> {
-  if (file.size > 64 * 1024 * 1024) throw new BackupIssue('项目备份超过 64 MiB。')
+export const jsonByteLimit = 64 * 1024 * 1024
+
+export async function readJson(file: File, label: string): Promise<unknown> {
+  if (file.size > jsonByteLimit) throw new BackupIssue(label + '超过 64 MiB。')
   let text: string
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())

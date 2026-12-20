@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, FileUp, Image, X } from 'lucide-react'
 import type { Icon } from '../projects/project'
-import { checkSources, svgImage } from '../svg/check'
+import { svgImage } from '../svg/check'
+import { checkImport, fileName, type ImportResult } from './importSources'
 import { useFileDrop } from './useFileDrop'
 import { planImport, type ImportItem } from './addIcon'
 
@@ -11,10 +12,6 @@ interface ImportProps {
   target?: Icon
   onCancel: () => void
   onAdopt: (plan: ImportItem[]) => string | void
-}
-
-function fileName(file: File) {
-  return file.name.replace(/\.svg$/i, '').trim() || 'icon'
 }
 
 function summary(plan: ImportItem[], pending = 0) {
@@ -76,10 +73,10 @@ export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }:
   const dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(initialFiles?.length === 1 ? fileName(initialFiles[0]) : '')
   const [input, setInput] = useState<string | File[]>(initialFiles ?? '')
-  const [results, setResults] = useState<ImportItem[]>([])
+  const [results, setResults] = useState<ImportResult[]>([])
   const [match, setMatch] = useState(false)
   const [accepted, setAccepted] = useState(new Set<number>())
-  const [progress, setProgress] = useState(0)
+  const [progress, setProgress] = useState('')
   const [error, setError] = useState<string>()
   const files = typeof input === 'string' ? [] : input
   const multiple = files.length > 1 || results.length > 1
@@ -102,26 +99,18 @@ export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }:
     const controller = new AbortController()
     const timer = setTimeout(async () => {
       const sources = typeof input === 'string' ? [input] : input
-      const checked = await checkSources(sources, controller.signal, done => {
-        if (!controller.signal.aborted && done % 10 === 0) setProgress(done)
-      })
+      const checked = await checkImport(sources, controller.signal, (done, total) => {
+        if (!controller.signal.aborted && done % 10 === 0) setProgress(done + ' / ' + total)
+      }, !!target)
       if (controller.signal.aborted) return
-      if (target && checked[0]?.length > 1) {
+      if (target && checked.length > 1) {
         setError('替换图形时请提供单枚图标的 SVG。')
         return
       }
-      if (!target && checked.length === 1 && checked[0].length === 1 && checked[0][0].symbol) {
-        setName(checked[0][0].symbol)
+      if (!target && checked.length === 1 && (checked[0].symbol || checked[0].packaged)) {
+        setName(checked[0].name)
       }
-      setResults(checked.flatMap((group, index) => {
-        const source = sources[index]
-        const label = typeof source === 'string' ? 'SVG 源码' : source.name
-        return group.map(result => ({
-          name: result.symbol || (typeof source === 'string' ? 'icon' : fileName(source)),
-          source: result.symbol ? label + ' · ' + result.symbol : label,
-          ...result,
-        }))
-      }))
+      setResults(checked)
     }, typeof input === 'string' ? 180 : 0)
     return () => {
       clearTimeout(timer)
@@ -133,7 +122,7 @@ export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }:
     if (next === input) return
     setResults([])
     setAccepted(new Set())
-    setProgress(0)
+    setProgress('')
     setError(undefined)
     setInput(next)
     if (typeof next !== 'string') setName(next.length === 1 ? fileName(next[0]) : '')
@@ -172,7 +161,7 @@ export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }:
     )
   }
 
-  const title = target ? '替换「' + target.name + '」的图形' : '导入 SVG'
+  const title = target ? '替换「' + target.name + '」的图形' : '导入 SVG 或随包 JSON'
   return (
     <dialog {...drop} className="import-svg" ref={dialog} aria-label={title} onCancel={onCancel}>
       <div className="import-title">
@@ -181,12 +170,13 @@ export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }:
       </div>
       <label className="import-file">
         <FileUp size={20} aria-hidden />
-        <span>{files.length > 1 ? '已选择 ' + files.length + ' 份文件' : files[0]?.name || (target ? '选择文件或拖入一份 SVG' : '选择文件或拖入多份 SVG')}</span>
-        <input type="file" multiple={!target} aria-label="选择文件" accept=".svg,image/svg+xml" onChange={event => {
-          const selected = Array.from(event.target.files ?? [])
-          if (selected.length) change(selected)
-          event.target.value = ''
-        }} />
+        <span>{files.length > 1 ? '已选择 ' + files.length + ' 份文件' : files[0]?.name || (target ? '选择文件或拖入一份 SVG' : '选择或拖入 SVG 文件或随包 icons.json')}</span>
+        <input type="file" multiple={!target} aria-label="选择文件"
+          accept={target ? '.svg,image/svg+xml' : '.svg,image/svg+xml,.json,application/json'} onChange={event => {
+            const selected = Array.from(event.target.files ?? [])
+            if (selected.length) change(selected)
+            event.target.value = ''
+          }} />
       </label>
       {files.length <= 1 && <label>或粘贴 SVG 源码
         <textarea spellCheck={false} value={typeof input === 'string' ? input : ''} rows={4}
@@ -221,8 +211,9 @@ export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }:
         按名称匹配替换
         <span id="match-case">区分大小写</span>
       </label>}
+      {results.some(item => item.packaged) && <p>随包 JSON 只导入名称和图形。新增图标由当前项目分配码位，替换保留原码位。</p>}
       {issue ? <p role="alert">{issue}</p> :
-        <p role="status">{input && !plan.length ? '正在检查 SVG… ' + progress + ' / ' + (files.length || 1) :
+        <p role="status">{input && !plan.length ? '正在检查 SVG… ' + (progress || '0 / ' + (files.length || 1)) :
           multiple ? summary(plan, pending.size) :
           pending.size ? '待确认 · 采用前不会更改图标库。' :
           target ? '仅替换图形，名称和字体码位保持不变。' :
