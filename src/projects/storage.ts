@@ -1,15 +1,41 @@
 import { createProject, type Project } from './project'
 
+export class DatabaseUpgrade extends Error {
+  constructor(message = '数据库升级，本页已停止写入。如有未保存的改动，请先下载备份，再打开新版图铸。') {
+    super(message)
+  }
+}
+
+let outdated = false
+
 function openDatabase() {
   return new Promise<{ db: IDBDatabase; firstVisit: boolean }>((resolve, reject) => {
     const request = indexedDB.open('iconkiln', 1)
     let firstVisit = false
-    request.onupgradeneeded = event => {
-      firstVisit = event.oldVersion === 0
-      request.result.createObjectStore('projects', { keyPath: 'id' })
+    let upgrading = false
+    let blocked = false
+    request.onblocked = () => {
+      blocked = true
+      reject(new DatabaseUpgrade('数据库升级受阻。请先在旧页面下载项目备份，关闭旧页面后重试。'))
     }
-    request.onerror = () => reject(request.error)
-    request.onsuccess = () => resolve({ db: request.result, firstVisit })
+    request.onupgradeneeded = event => {
+      // 已提示重试的请求不能取消排队。拿到独占连接时撤回，交给用户主动发起的重试。
+      if (blocked) return request.transaction!.abort()
+      firstVisit = event.oldVersion === 0
+      upgrading = !firstVisit
+      if (firstVisit) request.result.createObjectStore('projects', { keyPath: 'id' })
+    }
+    request.onerror = () => {
+      if (request.error?.name === 'VersionError') {
+        outdated = true
+        reject(new DatabaseUpgrade())
+      } else if (upgrading) reject(new DatabaseUpgrade('数据库升级中断。已保留原有项目，请重试。'))
+      else reject(request.error)
+    }
+    request.onsuccess = () => {
+      if (blocked) request.result.close()
+      else resolve({ db: request.result, firstVisit })
+    }
   })
 }
 
@@ -18,13 +44,21 @@ export async function withProjects<T>(
   mode: IDBTransactionMode,
   work: (store: IDBObjectStore, result: (value: T) => void, firstVisit: boolean) => void,
 ): Promise<T> {
+  if (outdated) throw new DatabaseUpgrade()
   const { db, firstVisit } = await openDatabase()
   try {
+    if (outdated) throw new DatabaseUpgrade()
     return await new Promise<T>((resolve, reject) => {
       const transaction = db.transaction('projects', mode)
       let value: T
-      transaction.oncomplete = () => resolve(value)
-      transaction.onabort = () => reject(transaction.error)
+      db.onversionchange = () => {
+        outdated = true
+        // close 等待活动事务结束。尽可能中止旧写入，随后由升级页取得独占连接。
+        db.close()
+        try { transaction.abort() } catch { /* 已开始提交 */ }
+      }
+      transaction.oncomplete = () => outdated ? reject(new DatabaseUpgrade()) : resolve(value)
+      transaction.onabort = () => reject(outdated ? new DatabaseUpgrade() : transaction.error)
       work(transaction.objectStore('projects'), result => { value = result }, firstVisit)
     })
   } finally {
@@ -35,6 +69,11 @@ export async function withProjects<T>(
 export type Destination =
   | { page: 'workbench'; project: Project }
   | { page: 'list'; projects: Project[] }
+
+export async function addProject(project: Project) {
+  await withProjects<void>('readwrite', store => { store.add(project) })
+  return project
+}
 
 // 确认框展示的名称、数量属于这一版，不能据此删除另一页刚保存的新版本。
 export function deleteProject(project: Project) {

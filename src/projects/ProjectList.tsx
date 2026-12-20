@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
-import { ArrowDownWideNarrow, ArrowUpWideNarrow, Download, Folder, Pencil, Plus, Trash2, Upload } from 'lucide-react'
-import { downloadBackup } from './backup'
+import { ArrowDownWideNarrow, ArrowUpWideNarrow, Folder, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { BackupButton } from './BackupButton'
 import { useFileDrop } from '../library/useFileDrop'
 import { BackupIssue, restoreBackup } from './restore'
+import { DatabaseUpgrade } from './storage'
 import { colorOf, type Project, projectColors, projectUrl } from './project'
 import { ProjectDialog, type ProjectAction } from './ProjectDialog'
 import './projects.css'
@@ -20,26 +21,6 @@ const sortOptions = {
     label: '项目颜色',
     compare: (a: Project, b: Project) => projectColors.indexOf(colorOf(a)) - projectColors.indexOf(colorOf(b)),
   },
-}
-
-function Backup({ project }: { project: Project }) {
-  const [status, setStatus] = useState<string>()
-  function download() {
-    try {
-      downloadBackup(project)
-      setStatus('已发起下载，请核对文件')
-    } catch {
-      setStatus('下载失败，请重试')
-    }
-  }
-  return (
-    <td>
-      <button className="icon-button" onClick={download}>
-        <Download size={16} aria-hidden />下载项目备份
-      </button>
-      {status && <small role="status">{status}</small>}
-    </td>
-  )
 }
 
 export function ProjectList({ projects: initial }: { projects: Project[] }) {
@@ -67,7 +48,8 @@ export function ProjectList({ projects: initial }: { projects: Project[] }) {
       setProjects(previous => [project, ...previous])
       setMessage({ text: '已恢复为独立项目「' + project.name + '」。' })
     } catch (error) {
-      const reason = error instanceof BackupIssue ? error.message : '无法写入本机，请检查存储空间后重试。'
+      const reason = error instanceof BackupIssue || error instanceof DatabaseUpgrade
+        ? error.message : '无法写入本机，请检查存储空间后重试。'
       setMessage({ text: '未恢复项目。' + reason + '已有项目未变。', error: true })
     } finally {
       setRestoring(false)
@@ -133,7 +115,7 @@ export function ProjectList({ projects: initial }: { projects: Project[] }) {
                   </time>
                   {sort === 'created' && <small>创建于 {timestamp.format(project.createdAt)}</small>}
                 </td>
-                <Backup key={project.revision} project={project} />
+                <td><BackupButton key={project.revision} project={project} /></td>
                 <td>
                   <div className="project-row-actions">
                     <button className="icon-button" title="编辑项目" aria-label="编辑项目"
