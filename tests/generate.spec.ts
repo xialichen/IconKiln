@@ -1,7 +1,7 @@
-import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { expect, test as base, type Page } from '@playwright/test'
+import { listenForModelRequests } from './model-service'
 
 const key = 'placeholder-for-generation-test'
 const prompt = '用两种不同的风格画太阳'
@@ -41,12 +41,9 @@ const test = base.extend<{ service: Service }>({
       res.setHeader('Content-Type', 'application/json')
       res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', ...await reply } }] }))
     })
-    server.listen(0, '127.0.0.1')
-    await once(server, 'listening')
-    const address = server.address()
-    if (!address || typeof address === 'string') throw new Error('无法启动本地服务')
+    const address = await listenForModelRequests(server)
     try {
-      await use({ address: 'http://127.0.0.1:' + address.port + '/v1', requests, replies, get cancelled() { return cancelled } })
+      await use({ address, requests, replies, get cancelled() { return cancelled } })
     } finally {
       server.close()
       server.closeAllConnections()

@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
-import { once } from 'node:events'
 import { expect, test as base, type Page } from '@playwright/test'
+import { listenForModelRequests } from './model-service'
 
 const key = 'placeholder-for-model-test'
 interface Service {
@@ -52,12 +52,9 @@ const test = base.extend<{ service: Service }>({
       }
       res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'OK' } }] }))
     })
-    server.listen(0, '127.0.0.1')
-    await once(server, 'listening')
-    const address = server.address()
-    if (!address || typeof address === 'string') throw new Error('本机服务启动失败')
+    const address = await listenForModelRequests(server)
     try {
-      await use({ address: `http://127.0.0.1:${address.port}/v1`, requests, get cancelled() { return cancelled } })
+      await use({ address, requests, get cancelled() { return cancelled } })
     } finally {
       server.close()
       server.closeAllConnections()
