@@ -75,6 +75,7 @@ footer {
   color: var(--muted);
   font-size: 13px;
 }
+footer a { margin-left: auto; text-decoration: underline; white-space: nowrap }
 
 .workbench { display: flex; padding: 24px var(--gutter) 0 }
 .library, .projects table {
