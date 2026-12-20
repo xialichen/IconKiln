@@ -1,7 +1,7 @@
 import { readdir } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
-test('工作台可查主页面和 SVG Worker 的第三方许可、版权与对应源码', async ({ page }) => {
+test('工作台可查主页面、SVG 和字体工具的第三方许可、版权与对应源码', async ({ page }) => {
   await page.goto('/')
   const link = page.getByRole('link', { name: '第三方许可' })
   await expect(link).toBeVisible()
@@ -10,9 +10,13 @@ test('工作台可查主页面和 SVG Worker 的第三方许可、版权与对�
   await expect(text).toContainText('图铸 · 第三方软件许可')
   await expect(text).toContainText('Copyright')
   await expect(text).toContainText('Cole Bemis')
-  for (const name of ['react', 'lucide-react', 'css-tree', 'saxen']) {
+  for (const name of ['react', 'lucide-react', 'css-tree', 'saxen', 'canvaskit-wasm', 'pyodide']) {
     await expect(text).toContainText(`https://registry.npmjs.org/${name}/-/${name}-`)
   }
+  await expect(text).toContainText('Mozilla Public License Version 2.0')
+  await expect(text).toContainText('https://github.com/pyodide/pyodide/archive/refs/tags/314.0.8.tar.gz')
+  await expect(text).toContainText('https://pypi.org/project/fonttools/4.62.1/#files')
+  await expect(text).toContainText('Copyright (c) 2017 Just van Rossum')
 })
 
 test('从项目列表进入工作台并刷新时，托管方只收到同源静态资源请求', async ({ page, baseURL }) => {

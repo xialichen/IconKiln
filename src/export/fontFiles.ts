@@ -1,0 +1,52 @@
+import { strToU8, zipSync } from 'fflate'
+import type { Icon } from '../projects/project'
+
+export type FontIcon = Pick<Icon, 'name' | 'svg' | 'codepoint'>
+
+function escapeText(text: string) {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
+
+const css = `@font-face {
+  font-family: "IconKiln";
+  src: url("./fonts/icons.ttf") format("truetype");
+}
+.icon {
+  font: normal 400 1em/1 "IconKiln";
+}
+`
+
+function demo(icons: FontIcon[]) {
+  const rows = icons.map(({ name, codepoint }) => {
+    const hex = codepoint.toString(16).toUpperCase()
+    const usage = `<span class="icon">&#x${hex};</span>`
+    return `<li>${usage}<strong>${escapeText(name)}</strong><span>U+${hex}</span>
+      <code>${escapeText(usage)}</code></li>`
+  })
+  return `<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<title>图铸 · 图标字体示例</title>
+<link rel="stylesheet" href="./style.css">
+<style>
+  body { max-width: 980px; margin: 48px auto; padding: 0 24px; font: 16px/1.6 system-ui; color: #262825 }
+  h1 { font-size: 24px; margin: 0 }
+  p { color: #656761 }
+  ul { padding: 0; border-top: 2px solid #262825 }
+  li { display: grid; grid-template-columns: 64px 1fr 100px 2fr; align-items: center; gap: 16px;
+       padding: 18px 0; border-bottom: 1px solid #ddd; overflow-wrap: anywhere }
+  .icon { font-size: 48px }
+  code { background: #f6f5f1; padding: 8px; border-radius: 5px; user-select: all }
+</style>
+<h1>图铸 · 图标字体示例</h1>
+<p>保留 fonts 目录，在页面中引入 style.css。选中右侧代码即可复制用法。</p>
+<ul>${rows.join('\n')}</ul></html>`
+}
+
+export function fontZip(icons: FontIcon[], ttf: Uint8Array) {
+  return zipSync({
+    'fonts/icons.ttf': ttf,
+    'style.css': strToU8(css),
+    'demo.html': strToU8(demo(icons)),
+    'icons.json': strToU8(JSON.stringify({ kind: 'iconkiln.icons', version: 1, icons })),
+  })
+}
