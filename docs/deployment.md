@@ -16,7 +16,11 @@ npm run build -- --assetsDir assets/beb4c9f
 
 测试会重建 `dist/`，最后一步才生成供发布的版本目录。检查入口指向 `/assets/beb4c9f/` 下的模块和样式。只从干净工作树的构建结果发布。排除本机配置、密钥、测试数据、源码映射和符号链接。
 
-构建时 `scripts/notices.mjs` 核对锁文件里的生产依赖版本，收集随包许可与版权，并列出相应 npm 包地址。工作台页脚可打开[第三方许可](https://iconkiln.zcy946.workers.dev/THIRD-PARTY.txt)。本次涉及 MIT、ISC、BSD-3-Clause 和 CC0-1.0，含 Lucide 随附的 Feather 版权。新增运行资源时单独核对其许可、版权、对应源码与改动说明。单独复制的二进制文件和 Python 包不在 npm 清单内。
+构建时 `scripts/notices.mjs` 核对锁文件里的生产依赖版本，收集随包许可与版权，并列出相应 npm 包地址。工作台页脚可打开[第三方许可](https://iconkiln.zcy946.workers.dev/THIRD-PARTY.txt)。其中包括 Lucide 随附的 Feather 版权、CanvasKit 的 BSD 许可、Pyodide 的 MPL 2.0 许可及对应版本的源码下载地址，以及 CPython、Emscripten 和 Python 安装包的声明。
+
+字体工具由 `scripts/font-assets.mjs` 校验。npm 锁定 CanvasKit 和 Pyodide 版本，脚本按 SHA-256 核对单独复制的模块、WASM、Python 标准库、软件包清单和许可。按 Pyodide 清单下载并校验 wheel，原样提供文件，从中提取许可。构建机首次准备时会访问 GitHub 的原始文件服务和 jsDelivr。可按[本地开发说明](../README.md#本地开发)提前缓存。更换版本时同步核对摘要、许可、上游源码链接和 wheel 依赖。
+
+发布清单应包含 `assets/<构建号>/font-runtime/` 下的全部文件和同版本的字体 Worker。用新 Edge 配置在工作台先导出 SVG，检查此时还没有请求字体工具。再选用「图标字体」，核对模块和 WASM 的响应、缓存和同源路径，下载并解压 ZIP，在磁盘打开示例页。切换站点入口后，之前已经打开的工作台仍需能首次准备字体。
 
 ## 分两步切换入口
 

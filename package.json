@@ -15,9 +15,11 @@
     "test": "playwright test"
   },
   "dependencies": {
+    "canvaskit-wasm": "0.42.0",
     "css-tree": "3.1.0",
     "fflate": "0.8.2",
     "lucide-react": "1.94.0",
+    "pyodide": "314.0.8",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "saxen": "12.1.0"
