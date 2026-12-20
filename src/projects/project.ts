@@ -6,19 +6,16 @@ export interface Icon {
   svg: string
   codepoint: number
   marked?: boolean
+  graphicId?: string
 }
 
-// 图形版本仅用于本页候选的复核。历史保留图标对象，另行换回相同 SVG 也会得到新版本。
-const versions = new WeakMap<Icon, Icon>()
-
+// 首次入库沿用图标身份。改名、标记不改变图形，另行换回相同 SVG 也会得到新版本。
 export function graphicVersion(icon: Icon) {
-  return versions.get(icon) ?? icon
+  return icon.graphicId ?? icon.id
 }
 
 export function changeIcon(icon: Icon, change: Pick<Icon, 'name'> | Pick<Icon, 'marked'> | Pick<Icon, 'svg'>) {
-  const next = { ...icon, ...change }
-  if (!('svg' in change)) versions.set(next, graphicVersion(icon))
-  return next
+  return 'svg' in change ? { ...icon, ...change, graphicId: crypto.randomUUID() } : { ...icon, ...change }
 }
 
 export const projectColors = [

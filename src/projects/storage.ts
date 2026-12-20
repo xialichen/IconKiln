@@ -1,3 +1,4 @@
+import { restoreGraphicVersions } from './history'
 import { createProject, type Project } from './project'
 
 export class DatabaseUpgrade extends Error {
@@ -108,7 +109,7 @@ export function enter(projectId: string | null, onCreating: (project: Project) =
     if (!projectId) return list()
     const request = store.get(projectId)
     request.onsuccess = () => {
-      if (request.result) finish({ page: 'workbench', project: request.result })
+      if (request.result) finish({ page: 'workbench', project: restoreGraphicVersions(request.result) })
       else list()
     }
   })

@@ -78,7 +78,7 @@ export function CandidatePanel({ icons, original, switchGroup, visibility, onHid
   const [shown, setShown] = useState({ round: 0, index: 0 })
   const round = rounds[shown.round]
   const preview = round?.candidates[shown.index]
-  const [versions, setVersions] = useState(() => new Map<Icon, Candidate>())
+  const [versions, setVersions] = useState(() => new Map<string, Candidate>())
   const applied = target && versions.get(graphicVersion(target))
   const changed = original && target && graphicVersion(target) !== graphicVersion(original) && !applied
   const canReplace = !!target && !changed && applied !== preview
@@ -106,7 +106,7 @@ export function CandidatePanel({ icons, original, switchGroup, visibility, onHid
   function replace() {
     if (!target || !canReplace) return
     const updated = onReplace?.(target, preview.svg)
-    if (updated) setVersions(new Map(versions).set(updated, preview))
+    if (updated) setVersions(new Map(versions).set(graphicVersion(updated), preview))
   }
 
   function adopt() {

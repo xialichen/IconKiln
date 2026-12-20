@@ -1,4 +1,4 @@
-import type { Icon, Project } from '../projects/project'
+import { changeIcon, type Icon, type Project } from '../projects/project'
 import type { CheckedSvg } from '../svg/check'
 
 // 从首枚图标的 U+F001 起步，先用完基本平面的私用区，再使用两个补充私用区。
@@ -50,7 +50,7 @@ export function applyImport(project: Project, plan: ImportItem[]) {
     if ('error' in item) continue
     if (item.replaceIndex !== undefined) {
       const icon = icons[item.replaceIndex]
-      icons[item.replaceIndex] = { ...icon, svg: item.svg }
+      icons[item.replaceIndex] = changeIcon(icon, { svg: item.svg })
       currentId = icon.id
       continue
     }
@@ -67,8 +67,4 @@ export function applyImport(project: Project, plan: ImportItem[]) {
 export function importIcons(project: Project, inputs: Pick<Icon, 'name' | 'svg'>[]) {
   const plan = planImport(project.icons, inputs.map(({ name, svg }) => ({ name, svg, source: name })))
   return applyImport(project, plan)?.project
-}
-
-export function addIcon(project: Project, name: string, svg: string) {
-  return importIcons(project, [{ name, svg }])
 }

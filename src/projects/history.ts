@@ -18,6 +18,28 @@ export function historyOf(project: Project): ProjectHistory {
   return project.history ?? { current: 0, nodes: [{ parent: null, redo: null, icons: project.icons }] }
 }
 
+// v1 备份与旧项目只记录图标表及历史引用。在刚读出的副本上沿父节点补齐版本。
+// 每次改名或标记都只改一项元数据。图形、名称、标记全相同却另有一条记录时，
+// 用户曾明确换入相同的 SVG。用历史位置区分它，确保两个标签页读到同一个版本。
+export function restoreGraphicVersions(project: Project) {
+  const { nodes } = historyOf(project)
+  nodes.forEach(({ icons, parent }, step) => {
+    if (parent === null) return
+    const previous = nodes[parent].icons
+    let byId: Map<string, Icon> | undefined
+    icons.forEach((icon, i) => {
+      if (icon.graphicId || previous[i] === icon) return
+      byId ??= new Map(previous.map(item => [item.id, item]))
+      const before = byId.get(icon.id)
+      if (!before || before === icon) return
+      if (before.svg !== icon.svg || (before.name === icon.name && !!before.marked === !!icon.marked)) {
+        icon.graphicId = icon.id + ':' + step
+      } else if (before.graphicId) icon.graphicId = before.graphicId
+    })
+  })
+  return project
+}
+
 function recent(nodes: HistoryNode[]) {
   if (nodes.length <= historyLimit + 1) return nodes
   // 起点只有一个后继时直接前移。若起点处分叉，先移除最早的分支末端，
