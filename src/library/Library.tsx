@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, LayoutGrid, Pencil, Replace, Trash2, Upload, X } from 'lucide-react'
+import { Check, Copy, Flag, LayoutGrid, Pencil, Replace, Trash2, Upload, X } from 'lucide-react'
 import { ExportSvg } from '../export/ExportSvg'
 import type { Icon, Project } from '../projects/project'
 import { svgImage } from '../svg/check'
@@ -111,6 +111,7 @@ export function Library({ project, onEdit }: { project: Project; onEdit?: (next:
   const drop = useFileDrop(files => { if (onEdit && !dialog) setDialog(files) })
   const [report, setReport] = useState<ImportItem[]>()
   const [currentId, setCurrentId] = useState<string>()
+  const [selected, setSelected] = useState(new Set<string>())
   const current = project.icons.find(icon => icon.id === currentId)
   const importButton = (
     <button className="lib-action primary" disabled={!onEdit} onClick={() => setDialog('import')}>
@@ -125,6 +126,20 @@ export function Library({ project, onEdit }: { project: Project; onEdit?: (next:
     onEdit?.(next.project)
     setCurrentId(next.currentId)
     setDialog(undefined)
+  }
+
+  function select(id: string) {
+    const next = new Set(selected)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    setSelected(next)
+  }
+
+  function mark(target: Icon) {
+    onEdit?.({
+      ...project,
+      icons: project.icons.map(icon => icon.id === target.id ? { ...icon, marked: !icon.marked } : icon),
+    })
   }
 
   function update(change: Pick<Icon, 'name'> | Pick<Icon, 'svg'>) {
@@ -150,7 +165,7 @@ export function Library({ project, onEdit }: { project: Project; onEdit?: (next:
         <span className="count">{project.icons.length} 枚图标</span>
         <HistoryControls project={project} onEdit={onEdit} />
         {project.icons.length > 0 && importButton}
-        <ExportSvg icons={project.icons} />
+        <ExportSvg project={project} selected={selected} onEdit={onEdit} />
       </div>
       {report && <ImportReport plan={report} onDismiss={() => setReport(undefined)} />}
       {project.icons.length === 0 ? (
@@ -163,11 +178,21 @@ export function Library({ project, onEdit }: { project: Project; onEdit?: (next:
       ) : (
         <div className="icon-grid">
           {project.icons.map(icon => (
-            <button key={icon.id} aria-pressed={current === icon} aria-label={'查看 ' + icon.name}
-              onClick={() => setCurrentId(icon.id)}>
-              <img src={svgImage(icon.svg)} alt="" width={36} height={36} />
-              <span>{icon.name}</span>
-            </button>
+            <div className="icon-tile" key={icon.id}>
+              <button className="icon-view" aria-pressed={current === icon} aria-label={'查看 ' + icon.name}
+                onClick={() => setCurrentId(icon.id)} title={icon.name}>
+                <img src={svgImage(icon.svg)} alt="" width={36} height={36} />
+                <span>{icon.name}</span>
+              </button>
+              <label title="临时选中，刷新后清除">
+                <input type="checkbox" aria-label={'选中 ' + icon.name}
+                  checked={selected.has(icon.id)} onChange={() => select(icon.id)} />
+              </label>
+              <button className="icon-mark" aria-pressed={!!icon.marked} aria-label={'标记 ' + icon.name}
+                title={icon.marked ? '取消标记' : '标记，随项目保存'} disabled={!onEdit} onClick={() => mark(icon)}>
+                <Flag size={15} fill={icon.marked ? 'currentColor' : 'none'} aria-hidden />
+              </button>
+            </div>
           ))}
         </div>
       )}

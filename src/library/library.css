@@ -36,24 +36,47 @@
   gap: 12px;
   padding: 24px;
 }
-.icon-grid button {
+.icon-tile { position: relative; min-width: 0 }
+.icon-view {
+  width: 100%;
   background: white;
   border: 1px solid var(--line);
   border-radius: 10px;
-  padding: 20px 10px 12px;
+  padding: 27px 10px 12px;
   min-width: 0;
   display: grid;
   justify-items: center;
   gap: 13px;
   font-size: 13px;
 }
-.icon-grid button:hover { background: #f9f9f8 }
-.icon-grid button[aria-pressed=true] {
+.icon-view:hover { background: #f9f9f8 }
+.icon-view[aria-pressed=true] {
   border-color: var(--accent);
   background: #fff8f4;
   color: #a3390f;
   box-shadow: inset 0 0 0 1px var(--accent);
 }
+.icon-tile label, .icon-mark {
+  position: absolute;
+  top: 2px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.icon-tile label { left: 2px }
+.icon-tile input { margin: 0; width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer }
+.icon-mark {
+  right: 2px;
+  border: 0;
+  background: transparent;
+  color: #8b8b88;
+  border-radius: 7px;
+}
+.icon-mark:hover { background: var(--accent-soft); color: #b3390c }
+.icon-mark[aria-pressed=true] { color: #d9460e }
+.icon-tile:has(:checked) .icon-view { background: #fff6ef; border-color: #f4a581 }
 .icon-grid span, .icon-details h3, .import-file span {
   display: block;
   max-width: 100%;
