@@ -1,0 +1,8 @@
+.export-warning {
+  flex-basis: 100%;
+  max-height: 6em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  color: #b43724;
+  font-size: 13px;
+}

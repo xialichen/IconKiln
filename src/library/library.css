@@ -21,7 +21,8 @@
 .lib-action.primary:hover { background: #c73d08 }
 .lib-action:disabled { cursor: default; opacity: .55 }
 .empty .lib-action { margin-top: 24px; padding: 9px 22px }
-.library-tools .lib-action { margin-left: auto }
+.library-tools .count { margin-right: auto }
+.library-tools { flex-wrap: wrap }
 
 .icon-grid {
   flex: 1;
