@@ -17,6 +17,8 @@ test('工作台可查主页面、SVG 和字体工具的第三方许可、版权�
   await expect(text).toContainText('https://github.com/pyodide/pyodide/archive/refs/tags/314.0.8.tar.gz')
   await expect(text).toContainText('https://pypi.org/project/fonttools/4.62.1/#files')
   await expect(text).toContainText('Copyright (c) 2017 Just van Rossum')
+  await expect(text).toContainText('https://pypi.org/project/brotli/1.2.0/#files')
+  await expect(text).toContainText('Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.')
 })
 
 test('从项目列表进入工作台并刷新时，托管方只收到同源静态资源请求', async ({ page, baseURL }) => {

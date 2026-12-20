@@ -10,7 +10,7 @@ async function prepare() {
     loadPyodide({ indexURL: base, packageBaseUrl: base }),
     CanvasKitInit({ locateFile: file => base + file }),
   ])
-  await py.loadPackage('fonttools')
+  await py.loadPackage(['fonttools', 'brotli'])
   py.runPython('import fontTools')
   return { py, sk }
 }
@@ -20,12 +20,12 @@ prepare().then(({ py, sk }) => {
     try {
       const rows = icons.map(({ codepoint, svg }) => ({ codepoint, ...outline(sk, svg) }))
       py.globals.set('icon_data', JSON.stringify(rows))
-      const font = py.runPython(script)
+      const fonts = py.runPython(script)
       try {
-        const zip = fontZip(icons, font.toJs())
-        self.postMessage(zip, { transfer: [zip.buffer] })
+        const result = fontZip(icons, fonts.toJs())
+        self.postMessage(result, { transfer: [result.zip.buffer] })
       } finally {
-        font.destroy()
+        fonts.destroy()
       }
     } catch {
       self.postMessage('failed')

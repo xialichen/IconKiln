@@ -43,7 +43,7 @@ export async function fontAssets() {
   }
   const { version } = JSON.parse(await readFile('node_modules/pyodide/package.json', 'utf8'))
   const { packages } = JSON.parse(files.get('pyodide-lock.json'))
-  for (const name of ['fonttools']) {
+  for (const name of ['fonttools', 'brotli']) {
     const { file_name, sha256, depends } = packages[name]
     if (depends.length) throw new Error(`请核对 ${name} 的依赖`)
     const url = `https://cdn.jsdelivr.net/pyodide/v${version}/full/${file_name}`

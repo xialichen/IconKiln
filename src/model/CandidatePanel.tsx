@@ -1,12 +1,26 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { LockKeyhole, Minus, Plus, Sparkles, Square, WandSparkles, X } from 'lucide-react'
+import type { Icon } from '../projects/project'
 import { svgImage } from '../svg/check'
-import { generate, type Candidate } from './generate'
+import { generate, type Candidate, type GenerationInput } from './generate'
 import { useModel } from './ModelSettings'
 import './candidates.css'
 
-function Preview({ candidate }: { candidate: Candidate }) {
+interface Round {
+  input: GenerationInput
+  candidates: Candidate[]
+}
+
+function Preview({ candidate, source }: { candidate: Candidate; source?: Candidate }) {
   const [size, setSize] = useState(48)
+  function board(label: string, item: Candidate) {
+    return (
+      <div className="candidate-board">
+        {source && <small>{label}</small>}
+        <img src={svgImage(item.svg)} alt={label + ' ' + item.name} width={size} height={size} />
+      </div>
+    )
+  }
   return (
     <div className="candidate-preview">
       <div className="candidate-row">
@@ -18,45 +32,70 @@ function Preview({ candidate }: { candidate: Candidate }) {
         </div>
         <span>px</span>
       </div>
-      <div className="candidate-board">
-        <img src={svgImage(candidate.svg)} alt={'当前候选 ' + candidate.name} width={size} height={size} />
+      <div className="candidate-comparison">
+        {source && board('修改起点', source)}
+        {board('当前候选', candidate)}
       </div>
     </div>
   )
 }
 
 interface CandidateProps {
+  icons: Icon[]
   open: boolean
   onHide: () => void
   onClear: () => void
-  onAdopt?: (candidate: Candidate) => string | void
+  onAdopt?: (candidates: Candidate[]) => Icon[] | string
 }
 
-export function CandidatePanel({ open, onHide, onClear, onAdopt }: CandidateProps) {
+export function CandidatePanel({ icons, open, onHide, onClear, onAdopt }: CandidateProps) {
   const { connection, key, signal, dialog: settings } = useModel()
   const dialog = useRef<HTMLDialogElement>(null)
   const task = useRef<AbortController | null>(null)
   useEffect(() => () => task.current?.abort(), [])
   const [prompt, setPrompt] = useState('')
+  const [editing, setEditing] = useState<Candidate>()
+  const textarea = useRef<HTMLTextAreaElement>(null)
   const [useTools, setUseTools] = useState(true)
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
-  const [candidates, setCandidates] = useState<Candidate[]>([])
-  const [index, setIndex] = useState(0)
-  const [selected, setSelected] = useState<number>()
-  const [adopted, setAdopted] = useState<number[]>([])
+  const [rounds, setRounds] = useState<Round[]>([])
+  const [shown, setShown] = useState({ round: 0, index: 0 })
+  const round = rounds[shown.round]
+  const preview = round?.candidates[shown.index]
+  const [selected, setSelected] = useState(() => new Set<Candidate>())
+  // 同一候选可以在不同历史分支入库。仅按当前图标身份显示「已入库」。
+  const [byId, setById] = useState(() => new Map<string, Candidate>())
+  const adopted = useMemo(() => new Set(icons.map(icon => byId.get(icon.id))), [icons, byId])
+  useEffect(() => {
+    setSelected(previous => new Set([...previous].filter(item => !adopted.has(item))))
+  }, [adopted])
+  const currentCard = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    currentCard.current?.scrollIntoView({ block: 'nearest' })
+  }, [shown])
   const ready = connection?.model && key.trim()
 
-  function adopt() {
-    if (selected === undefined || !onAdopt) return
-    const error = onAdopt(candidates[selected])
-    if (error) return setErrors(previous => [...previous, error])
-    setAdopted(previous => [...previous, selected])
-    setSelected(undefined)
+  function select(candidate: Candidate, checked: boolean) {
+    const next = new Set(selected)
+    if (checked) next.add(candidate)
+    else next.delete(candidate)
+    setSelected(next)
   }
 
-  async function submit() {
-    if (!connection || !ready || !prompt.trim() || busy) return
+  function adopt() {
+    if (!selected.size || !onAdopt) return
+    const batch = [...selected]
+    const result = onAdopt(batch)
+    if (typeof result === 'string') return setErrors(previous => [...previous, result])
+    const next = new Map(byId)
+    result.forEach((icon, i) => next.set(icon.id, batch[i]))
+    setById(next)
+    setSelected(new Set())
+  }
+
+  async function submit(input: GenerationInput) {
+    if (!connection || !ready || !input.prompt || busy) return
     setBusy(true)
     setErrors([])
     const controller = new AbortController()
@@ -67,10 +106,23 @@ export function CandidatePanel({ open, onHide, onClear, onAdopt }: CandidateProp
       const reason = signal.aborted ? '模型连接或密钥已更改，' : ''
       setErrors(previous => [...previous, reason + message])
     }
+    // 第一枚通过检查后再切换到新一轮。后续交稿不打断正在查看的候选。
+    const number = rounds.length
+    let first = true
+    function deliver(candidate: Candidate) {
+      setRounds(previous => {
+        const items = previous[number]?.candidates ?? []
+        return [...previous.slice(0, number), { input, candidates: [...items, candidate] }]
+      })
+      if (first) {
+        setShown({ round: number, index: 0 })
+        setEditing(undefined)
+      }
+      first = false
+    }
     try {
       await generate({
-        connection, useTools, key: key.trim(), prompt: prompt.trim(), signal: request, report,
-        deliver: candidate => setCandidates(previous => [...previous, candidate]),
+        ...input, connection, useTools, key: key.trim(), signal: request, report, deliver,
       })
     } catch {
       if (request.reason === 'timeout') report('本机处理超时，后续请求未发送。请减少本次生成数量后重试。')
@@ -95,19 +147,44 @@ export function CandidatePanel({ open, onHide, onClear, onAdopt }: CandidateProp
           <X size={18} aria-hidden />
         </button>
       </div>
-      {candidates.length ? (
+      {round ? (
         <>
-          <Preview candidate={candidates[index]} />
-          <div className="candidate-cards" aria-live="polite">
-            {candidates.map((candidate, i) => (
-              <div key={i} className="candidate-card">
-                <button aria-pressed={index === i} aria-label={'预览候选 ' + candidate.name + ' · ' + (i + 1)} onClick={() => setIndex(i)}>
-                  <small>{i + 1}</small>
-                  <img src={svgImage(candidate.svg)} alt="" width={32} height={32} />
-                  <span title={candidate.name}>{adopted.includes(i) ? '已入库' : candidate.name}</span>
-                </button>
-                <input type="checkbox" aria-label={'勾选候选 ' + candidate.name + ' · ' + (i + 1)} disabled={adopted.includes(i)}
-                  checked={selected === i} onChange={event => setSelected(event.target.checked ? i : undefined)} />
+          <Preview candidate={preview} source={round.input.source} />
+          <div className="candidate-row candidate-actions">
+            <select aria-label="查看轮次" value={shown.round}
+              onChange={event => setShown({ round: Number(event.target.value), index: 0 })}>
+              {rounds.map((_, i) => <option key={i} value={i}>第 {i + 1} 轮</option>)}
+            </select>
+            <button className="candidate-plain" disabled={!ready || busy || !!editing}
+              onClick={() => submit(round.input)}>再生成一批</button>
+            <button className="candidate-plain" disabled={busy || editing === preview} onClick={() => {
+              setEditing(preview)
+              textarea.current?.focus()
+              textarea.current?.select()
+            }}>继续修改</button>
+          </div>
+          <div className="candidate-rounds" aria-live="polite">
+            {rounds.map(({ candidates, input: { prompt } }, r) => (
+              <div key={r} role="group" aria-label={'第 ' + (r + 1) + ' 轮'}>
+                <div className="candidate-row">第 {r + 1} 轮<strong title={prompt}>{prompt}</strong></div>
+                <div className="candidate-cards">
+                  {candidates.map((candidate, i) => {
+                    const active = shown.round === r && shown.index === i
+                    const added = adopted.has(candidate)
+                    return (
+                      <div key={i} className="candidate-card">
+                        <button aria-pressed={active} aria-label={'预览候选 ' + candidate.name + ' · ' + (i + 1)}
+                          ref={active ? currentCard : null} onClick={() => setShown({ round: r, index: i })}>
+                          <small>{i + 1}</small>
+                          <img src={svgImage(candidate.svg)} alt="" width={32} height={32} />
+                          <span title={candidate.name}>{added ? '已入库' : candidate.name}</span>
+                        </button>
+                        <input type="checkbox" aria-label={'勾选候选 ' + candidate.name + ' · ' + (i + 1)} disabled={added}
+                          checked={selected.has(candidate)} onChange={event => select(candidate, event.target.checked)} />
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
             ))}
           </div>
@@ -123,7 +200,14 @@ export function CandidatePanel({ open, onHide, onClear, onAdopt }: CandidateProp
         <div role="alert">{errors.map((error, i) => <p key={i}>{error}</p>)}</div>
       )}
       <div className="candidate-compose">
-        <textarea aria-label="图标需求" placeholder="描述图标，例如画一枚带烟囱的小屋" value={prompt}
+        {editing && (
+          <div className="candidate-row">
+            <img src={svgImage(editing.svg)} alt="" width={20} height={20} />
+            <strong title={editing.name}>将发送「{editing.name}」的 SVG</strong>
+            <button className="candidate-plain" disabled={busy} onClick={() => setEditing(undefined)}>取消修改</button>
+          </div>
+        )}
+        <textarea ref={textarea} aria-label="图标需求" placeholder={editing ? '描述要怎样修改这枚候选' : '描述图标，例如画一枚带烟囱的小屋'} value={prompt}
           rows={2} onChange={event => setPrompt(event.target.value)} />
         <div className="candidate-row">
           <LockKeyhole size={13} aria-hidden /><span>仅本次任务</span>
@@ -137,7 +221,8 @@ export function CandidatePanel({ open, onHide, onClear, onAdopt }: CandidateProp
               <Square size={13} fill="currentColor" aria-hidden />停止生成
             </button>
           ) : (
-            <button className="lib-action primary" disabled={!ready || !prompt.trim()} onClick={submit}>
+            <button className="lib-action primary" disabled={!ready || !prompt.trim()}
+              onClick={() => submit({ prompt: prompt.trim(), source: editing })}>
               <Sparkles size={15} aria-hidden />生成候选
             </button>
           )}
@@ -154,10 +239,13 @@ export function CandidatePanel({ open, onHide, onClear, onAdopt }: CandidateProp
           <p>{useTools ? '模型可按需试画，可能产生多次调用费用。' : '不使用工具或图片，仅请求文本交稿。'}</p>
         )}
       </div>
-      {candidates.length > 0 && (
-        <button className="lib-action primary" disabled={selected === undefined || !onAdopt} onClick={adopt}>
-          <Plus size={16} aria-hidden />加入图标库（{selected === undefined ? 0 : 1}）
-        </button>
+      {round && (
+        <div className="candidate-row candidate-confirm">
+          <button className="candidate-plain" onClick={onHide}>回到图标库</button>
+          <button className="lib-action primary" disabled={!selected.size || !onAdopt} onClick={adopt}>
+            <Plus size={16} aria-hidden />加入图标库（{selected.size}）
+          </button>
+        </div>
       )}
       <p className="candidate-note">未入库的候选仅在当前页面保留，刷新或离开项目后清空。</p>
       <dialog className="delete-icon" aria-labelledby="clear-title" ref={dialog}>

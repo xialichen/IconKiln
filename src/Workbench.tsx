@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ChevronRight, CircleAlert, CircleCheck, Folders, LoaderCircle, Sparkles } from 'lucide-react'
-import { addIcon } from './library/addIcon'
+import { importIcons } from './library/addIcon'
 import { CandidatePanel } from './model/CandidatePanel'
 import { Library } from './library/Library'
 import { colorOf, type Project } from './projects/project'
@@ -27,14 +27,15 @@ export function Workbench({ project, onEdit }: { project: Project; onEdit?: (nex
       <Library project={project} onEdit={onEdit} currentId={currentId} setCurrentId={setCurrentId}
         selected={selected} setSelected={setSelected} generation={generation} />
       {panel && (
-        <CandidatePanel open={panel === 'open'} onHide={() => setPanel('hidden')} onClear={() => setPanel(undefined)}
-          onAdopt={onEdit && (candidate => {
-            const next = addIcon(project, candidate.name, candidate.svg)
+        <CandidatePanel icons={project.icons} open={panel === 'open'} onHide={() => setPanel('hidden')} onClear={() => setPanel(undefined)}
+          onAdopt={onEdit && (candidates => {
+            const next = importIcons(project, candidates)
             if (!next) return '项目的字体码位已耗尽，请在新项目中入库。'
             onEdit(next)
-            const added = next.icons.at(-1)!
-            setCurrentId(added.id)
-            setSelected(new Set([added.id]))
+            const added = next.icons.slice(project.icons.length)
+            setCurrentId(added.at(-1)?.id)
+            setSelected(new Set(added.map(icon => icon.id)))
+            return added
           })} />
       )}
     </main>

@@ -36,6 +36,8 @@
   border-radius: 6px;
 }
 .candidate-panel .candidate-note { font-size: 12px; text-align: center }
+.candidate-confirm { flex-wrap: wrap }
+.candidate-confirm .lib-action { flex: 1 }
 .candidate-plain:hover, .candidate-sizes { background: #f3f3f2 }
 .candidate-sizes { display: flex; border-radius: 8px; padding: 3px }
 .candidate-sizes button { padding: 3px 9px }
@@ -47,6 +49,12 @@
   max-width: 100%;
 }
 .candidate-panel strong { color: var(--ink); margin-right: auto }
+.candidate-comparison { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px }
+.candidate-comparison small { color: var(--muted); background: white; padding-inline: 5px }
+.candidate-actions { flex-wrap: wrap }
+.candidate-actions select { margin-right: auto }
+.candidate-actions button:enabled { color: #a3390f; font-weight: 600 }
+.candidate-plain:disabled { opacity: .55; cursor: default }
 .candidate-board {
   display: grid;
   place-items: center;
@@ -64,12 +72,14 @@
   margin-top: 0;
 }
 .candidate-empty h3 { margin: 14px 0 4px }
+.candidate-rounds { max-height: 32dvh; overflow: auto }
+.candidate-rounds .candidate-row { padding-block: 5px; white-space: nowrap }
+.candidate-row select, .candidate-row button { flex-shrink: 0 }
+.candidate-row select { border: 1px solid var(--line); background: white; border-radius: 6px; padding: 4px }
 .candidate-cards {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 9px;
-  max-height: 32dvh;
-  overflow: auto;
 }
 .candidate-card { position: relative }
 .candidate-card button {
