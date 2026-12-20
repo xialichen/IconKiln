@@ -86,3 +86,16 @@
   font-size: 13px;
 }
 .export-caution { color: #905509 }
+.font-tools {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.font-tools [role=alert] { color: #b43724 }

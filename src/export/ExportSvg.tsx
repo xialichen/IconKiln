@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { ChevronDown, Download, SlidersHorizontal } from 'lucide-react'
 import { defaultExportSettings, type ExportSettings, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
+import { ExportFont } from './ExportFont'
+import { downloadZip } from './download'
 import { planSvg, type SvgEntry } from './svgFile'
 import './export.css'
 
@@ -16,14 +18,6 @@ async function pack(entries: SvgEntry[]) {
   } finally {
     worker.terminate()
   }
-}
-
-function download(bytes: Uint8Array<ArrayBuffer>) {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }))
-  link.download = 'icons.zip'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
 }
 
 const labels = { all: '全部', selected: '当前选中', marked: '已标记', unmarked: '未标记' }
@@ -55,7 +49,7 @@ export function ExportSvg({ project, selected, onEdit }: {
     setFailed(false)
     setPacking(entries.length)
     try {
-      download(await pack(entries))
+      downloadZip(await pack(entries))
     } catch {
       setFailed(true)
     } finally {
@@ -78,6 +72,7 @@ export function ExportSvg({ project, selected, onEdit }: {
           <Download size={17} aria-hidden />{packing ? '正在打包 ' + packing + ' 枚…' : '导出 SVG ZIP'}
         </button>
       </div>
+      <ExportFont icons={icons} />
       {open && project.icons.length > 0 && (
         <section className="export-panel" aria-label="导出设置">
           <div>
