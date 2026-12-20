@@ -4,6 +4,10 @@ import type { CheckedSvg } from '../svg/check'
 // 从首枚图标的 U+F001 起步，先用完基本平面的私用区，再使用两个补充私用区。
 const privateUse = [[0xf001, 0xf8ff], [0xe000, 0xf000], [0xf0000, 0xffffd], [0x100000, 0x10fffd]]
 
+export function isPrivateCodepoint(value: number) {
+  return Number.isInteger(value) && privateUse.some(([first, last]) => value >= first && value <= last)
+}
+
 function* availableCodepoints(codepoints: Project['codepoints']) {
   for (const [first, last] of privateUse) {
     for (let cp = first; cp <= last; cp++) if (!(cp in codepoints)) yield cp

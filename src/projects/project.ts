@@ -24,6 +24,7 @@ export interface ExportSettings {
   prefix: string
   suffix: string
   codepointSuffix: boolean
+  perIconClass?: boolean
 }
 
 export const defaultExportSettings: ExportSettings = {
@@ -32,6 +33,7 @@ export const defaultExportSettings: ExportSettings = {
 
 export interface Project {
   id: string
+  sourceId?: string
   name: string
   color: ProjectColor
   createdAt: number
