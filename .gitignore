@@ -1,5 +1,6 @@
 node_modules/
 dist/
+public/THIRD-PARTY.txt
 test-results/
 playwright-report/
 *.local

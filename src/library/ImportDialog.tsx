@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { FileUp, Image, X } from 'lucide-react'
+import { ArrowRight, FileUp, Image, X } from 'lucide-react'
+import type { Icon } from '../projects/project'
 import { checkSvg, svgImage, type CheckedSvg } from '../svg/check'
 
 interface ImportProps {
+  target?: Icon
   onCancel: () => void
-  onAdopt: (name: string, svg: string) => void
+  onAdopt: (name: string, svg: string) => string | void
 }
 
-export function ImportDialog({ onCancel, onAdopt }: ImportProps) {
+export function ImportDialog({ target, onCancel, onAdopt }: ImportProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState('')
   const [input, setInput] = useState<string | File>('')
@@ -31,13 +33,20 @@ export function ImportDialog({ onCancel, onAdopt }: ImportProps) {
     if (next === input) return
     setResult(undefined)
     setInput(next)
-    if (next instanceof File) setName(next.name.replace(/\.svg$/i, ''))
+    if (!target && next instanceof File) setName(next.name.replace(/\.svg$/i, ''))
   }
 
+  function adopt() {
+    if (!svg) return
+    const error = onAdopt(target?.name || name.trim() || 'icon', svg)
+    if (error) setResult({ error })
+  }
+
+  const title = target ? '替换「' + target.name + '」的图形' : '导入 SVG'
   return (
-    <dialog className="import-svg" ref={dialog} aria-label="导入 SVG" onCancel={onCancel}>
+    <dialog className="import-svg" ref={dialog} aria-label={title} onCancel={onCancel}>
       <div className="import-title">
-        <h2>导入 SVG</h2>
+        <h2>{title}</h2>
         <button aria-label="关闭" onClick={onCancel}><X size={19} /></button>
       </div>
       <label className="import-file">
@@ -53,20 +62,31 @@ export function ImportDialog({ onCancel, onAdopt }: ImportProps) {
         <textarea spellCheck={false} value={typeof input === 'string' ? input : ''} rows={4}
           placeholder={'<svg viewBox="0 0 24 24"> … </svg>'} onChange={event => change(event.target.value)} />
       </label>
-      <div className="import-preview">
+      <div className={target ? 'import-preview compare-svg' : 'import-preview'}>
+        {target && (
+          <>
+            <div className="icon-preview">
+              <img src={svgImage(target.svg)} alt="当前图形" width={52} height={52} />
+            </div>
+            <ArrowRight size={18} aria-hidden />
+          </>
+        )}
         <div className="icon-preview">
-          {svg ? <img src={svgImage(svg)} alt="导入预览" width={52} height={52} /> : <Image size={23} aria-hidden />}
+          {svg ? <img src={svgImage(svg)} alt={target ? '替换预览' : '导入预览'} width={52} height={52} /> :
+            <Image size={23} aria-hidden />}
         </div>
-        <label>图标名称
+        {!target && <label>图标名称
           <input value={name} placeholder="icon" onChange={event => setName(event.target.value)} />
-        </label>
+        </label>}
       </div>
       {result && 'error' in result ? <p role="alert">{result.error}</p> :
-        <p role="status">{input && !result ? '正在检查 SVG…' : '仅在本机检查，确认入库后分配字体码位。'}</p>}
+        <p role="status">{input && !result ? '正在检查 SVG…' :
+          target ? '仅替换图形，名称和字体码位保持不变。' : '仅在本机检查，确认入库后分配字体码位。'}</p>}
       <div className="import-actions">
         <button className="lib-action" onClick={onCancel}>取消</button>
-        <button className="lib-action primary" disabled={!svg}
-          onClick={() => svg && onAdopt(name.trim() || 'icon', svg)}>确认入库</button>
+        <button className="lib-action primary" disabled={!svg} onClick={adopt}>
+          {target ? '确认替换' : '确认入库'}
+        </button>
       </div>
     </dialog>
   )

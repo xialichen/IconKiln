@@ -7,7 +7,9 @@
     "node": "24.x"
   },
   "scripts": {
+    "predev": "node scripts/notices.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/notices.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "playwright test"

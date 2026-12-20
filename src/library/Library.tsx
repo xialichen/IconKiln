@@ -1,11 +1,77 @@
-import { useEffect, useState } from 'react'
-import { Check, Copy, LayoutGrid, Upload } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, Copy, LayoutGrid, Pencil, Replace, Trash2, Upload, X } from 'lucide-react'
 import { ExportSvg } from '../export/ExportSvg'
-import type { Project } from '../projects/project'
+import type { Icon, Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { addIcon } from './addIcon'
 import { ImportDialog } from './ImportDialog'
 import './library.css'
+
+function codepoint(icon: Icon) {
+  return 'U+' + icon.codepoint.toString(16).toUpperCase()
+}
+
+function DeleteIconDialog({ icon, onCancel, onConfirm }: {
+  icon: Icon
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => { dialog.current?.showModal() }, [])
+  return (
+    <dialog ref={dialog} className="delete-icon" aria-labelledby="delete-title" onCancel={onCancel}>
+      <h2 id="delete-title">删除「{icon.name}」？</h2>
+      <p>名称可以再次使用。字体码位 <code>{codepoint(icon)}</code> 将永久停用。</p>
+      <div className="import-actions">
+        <button className="lib-action" onClick={onCancel}>取消</button>
+        <button className="lib-action danger" onClick={onConfirm}>确认删除</button>
+      </div>
+    </dialog>
+  )
+}
+
+function IconName({ name, icons, onRename }: {
+  name: string
+  icons: Icon[]
+  onRename?: (value: string) => void
+}) {
+  const [draft, setDraft] = useState<string>()
+  if (draft === undefined) return (
+    <div className="icon-name">
+      <h3 title={name}>{name}</h3>
+      <button aria-label="改名" title="改名" disabled={!onRename} onClick={() => setDraft(name)}>
+        <Pencil size={15} aria-hidden />
+      </button>
+    </div>
+  )
+
+  const next = draft.trim()
+  const conflict = next !== name && icons.some(icon => icon.name === next)
+  const error = !next ? '请输入图标名称。' : conflict ? '图标名称已存在，请换一个名称。' : ''
+  return (
+    <form onSubmit={event => {
+      event.preventDefault()
+      if (error) return
+      if (next !== name) onRename?.(next)
+      setDraft(undefined)
+    }} onBlur={event => {
+      if (error || !event.currentTarget.contains(event.relatedTarget)) setDraft(undefined)
+    }} onKeyDown={event => { if (event.key === 'Escape') setDraft(undefined) }}>
+      <div className="icon-name">
+        <input aria-label="图标名称" value={draft} autoFocus onFocus={event => event.target.select()}
+          aria-invalid={!!error} aria-describedby={error ? 'rename-error' : undefined}
+          onChange={event => setDraft(event.target.value)} />
+        <button type="submit" aria-label="确认改名" title="确认改名" disabled={!!error}>
+          <Check size={17} aria-hidden />
+        </button>
+        <button type="button" aria-label="取消改名" title="取消改名" onClick={() => setDraft(undefined)}>
+          <X size={17} aria-hidden />
+        </button>
+      </div>
+      {error && <p id="rename-error" role="alert">{error}</p>}
+    </form>
+  )
+}
 
 function CopySvg({ svg }: { svg: string }) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'manual'>('idle')
@@ -39,20 +105,36 @@ function CopySvg({ svg }: { svg: string }) {
 }
 
 export function Library({ project, onEdit }: { project: Project; onEdit?: (next: Project) => void }) {
-  const [importing, setImporting] = useState(false)
+  const [dialog, setDialog] = useState<'import' | 'replace' | 'delete'>()
   const [currentId, setCurrentId] = useState<string>()
   const current = project.icons.find(icon => icon.id === currentId)
   const importButton = (
-    <button className="lib-action primary" disabled={!onEdit} onClick={() => setImporting(true)}>
+    <button className="lib-action primary" disabled={!onEdit} onClick={() => setDialog('import')}>
       <Upload size={17} aria-hidden />导入 SVG
     </button>
   )
 
   function adopt(name: string, svg: string) {
     const next = addIcon(project, name, svg)
+    if (!next) return '项目的字体码位已耗尽。可替换现有图形，或在新项目中入库。'
     onEdit?.(next)
     setCurrentId(next.icons.at(-1)?.id)
-    setImporting(false)
+    setDialog(undefined)
+  }
+
+  function update(change: Pick<Icon, 'name'> | Pick<Icon, 'svg'>) {
+    if (!current) return
+    onEdit?.({
+      ...project,
+      icons: project.icons.map(icon => icon.id === current.id ? { ...icon, ...change } : icon),
+    })
+    setDialog(undefined)
+  }
+
+  function remove() {
+    onEdit?.({ ...project, icons: project.icons.filter(icon => icon.id !== currentId) })
+    setCurrentId(undefined)
+    setDialog(undefined)
   }
 
   return (
@@ -86,13 +168,29 @@ export function Library({ project, onEdit }: { project: Project; onEdit?: (next:
         <section className="icon-details" aria-label="图标详情">
           <img src={svgImage(current.svg)} alt={current.name} width={72} height={72} />
           <div>
-            <h3>{current.name}</h3>
-            <span>字体码位 <code>U+{current.codepoint.toString(16).toUpperCase()}</code></span>
+            <IconName key={current.id} name={current.name} icons={project.icons}
+              onRename={onEdit && (name => update({ name }))} />
+            <span>字体码位 <code>{codepoint(current)}</code></span>
           </div>
-          <CopySvg key={current.id} svg={current.svg} />
+          <div className="icon-actions">
+            <CopySvg key={current.id} svg={current.svg} />
+            <button className="lib-action" disabled={!onEdit} onClick={() => setDialog('replace')}>
+              <Replace size={16} aria-hidden />替换图形
+            </button>
+            <button className="lib-action remove-icon" aria-label="删除图标" title="删除图标"
+              disabled={!onEdit} onClick={() => setDialog('delete')}>
+              <Trash2 size={16} aria-hidden />
+            </button>
+          </div>
         </section>
       )}
-      {importing && <ImportDialog onCancel={() => setImporting(false)} onAdopt={adopt} />}
+      {dialog === 'import' && <ImportDialog onCancel={() => setDialog(undefined)} onAdopt={adopt} />}
+      {dialog === 'replace' && current && (
+        <ImportDialog target={current} onCancel={() => setDialog(undefined)} onAdopt={(_, svg) => update({ svg })} />
+      )}
+      {dialog === 'delete' && current && (
+        <DeleteIconDialog icon={current} onCancel={() => setDialog(undefined)} onConfirm={remove} />
+      )}
     </section>
   )
 }

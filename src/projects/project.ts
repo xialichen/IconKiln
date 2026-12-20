@@ -47,5 +47,5 @@ export function createProject(name: string, color: ProjectColor = 'orange'): Pro
 }
 
 export function projectUrl(project: Project) {
-  return `?project=${encodeURIComponent(project.id)}`
+  return `./#project=${encodeURIComponent(project.id)}`
 }
