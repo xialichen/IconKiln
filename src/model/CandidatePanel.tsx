@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LockKeyhole, Minus, Plus, Sparkles, WandSparkles, X } from 'lucide-react'
+import { LockKeyhole, Minus, Plus, Sparkles, Square, WandSparkles, X } from 'lucide-react'
 import { svgImage } from '../svg/check'
 import { generate, type Candidate } from './generate'
 import { useModel } from './ModelSettings'
@@ -62,15 +62,20 @@ export function CandidatePanel({ open, onHide, onClear, onAdopt }: CandidateProp
     const controller = new AbortController()
     task.current = controller
     const request = AbortSignal.any([signal, controller.signal])
-    const timer = setTimeout(() => controller.abort(), 120_000)
-    const report = (message: string) => setErrors(previous => [...previous, message])
+    const timer = setTimeout(() => controller.abort('timeout'), 120_000)
+    function report(message: string) {
+      const reason = signal.aborted ? '模型连接或密钥已更改，' : ''
+      setErrors(previous => [...previous, reason + message])
+    }
     try {
       await generate({
         connection, useTools, key: key.trim(), prompt: prompt.trim(), signal: request, report,
         deliver: candidate => setCandidates(previous => [...previous, candidate]),
       })
     } catch {
-      report(controller.signal.aborted ? '本次任务已超时，结果未知。' : '无法确认请求结果，未自动重试。请检查连接。')
+      if (request.reason === 'timeout') report('本机处理超时，后续请求未发送。请减少本次生成数量后重试。')
+      else if (request.aborted) report('已停止生成，后续请求未发送。已发出的请求无法收回。')
+      else report('无法处理候选，请调整需求后重试。')
     } finally {
       task.current = null
       clearTimeout(timer)
@@ -127,9 +132,15 @@ export function CandidatePanel({ open, onHide, onClear, onAdopt }: CandidateProp
             <option value="tools">工具与图片</option>
             <option value="text">仅文本</option>
           </select>
-          <button className="lib-action primary" disabled={!ready || !prompt.trim() || busy} onClick={submit}>
-            <Sparkles size={15} aria-hidden />{busy ? '正在生成…' : '生成候选'}
-          </button>
+          {busy ? (
+            <button className="lib-action" onClick={() => task.current?.abort()}>
+              <Square size={13} fill="currentColor" aria-hidden />停止生成
+            </button>
+          ) : (
+            <button className="lib-action primary" disabled={!ready || !prompt.trim()} onClick={submit}>
+              <Sparkles size={15} aria-hidden />生成候选
+            </button>
+          )}
         </div>
       </div>
       <div className="candidate-recipient">
