@@ -119,7 +119,14 @@ export async function generate(task: Task) {
     signal.throwIfAborted()
     remaining -= new TextEncoder().encode(JSON.stringify(messages)).length
     if (remaining < 0) return report('本次任务的消息总量已达上限，请精简需求后重试。')
-    const reply = await chatCompletion(connection, key, messages, signal, 1024 * 1024, task.useTools ? tools : undefined)
+    let reply
+    try {
+      reply = await chatCompletion(connection, key, messages, signal, 1024 * 1024, task.useTools ? tools : undefined)
+    } catch {
+      if (signal.reason === 'timeout') return report('等待回复超时，结果未知，未自动重试。请核对服务端记录后再生成。')
+      if (signal.aborted) return report('已停止生成，结果未知。已发出的请求无法收回，服务仍可能计费。')
+      return report('无法确认请求是否送达，结果未知，未自动重试。请检查网络、跨域设置、本机权限和重定向。')
+    }
     signal.throwIfAborted()
     if ('error' in reply) return report(reply.error)
     const { message } = reply
