@@ -1,0 +1,49 @@
+.history-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.history-controls > button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+}
+.history-controls > button:hover:enabled { background: #f6f6f5; color: var(--ink) }
+.history-controls > button:disabled { cursor: default; opacity: .4 }
+
+.history-dialog {
+  width: min(450px, 94vw);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+  box-shadow: 0 20px 72px #30231530;
+}
+.history-dialog::backdrop { background: #241f194d }
+.history-dialog .import-title { margin-bottom: 8px }
+.history-dialog p, .history-list small { color: var(--muted); font-size: 13px }
+.history-list { margin-top: 14px; max-height: 55vh; overflow-y: auto }
+.history-list button {
+  width: 100%;
+  background: white;
+  border: 0;
+  border-radius: 8px;
+  display: grid;
+  grid-template-columns: 32px 30px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  outline-offset: -3px;
+}
+.history-list button:hover { background: #f6f6f5 }
+.history-list button:disabled { background: var(--accent-soft); color: #a3390f; cursor: default }
+.history-change { color: var(--ink); font-size: 14px; overflow-wrap: anywhere }
+.history-list small { display: flex; align-items: center; gap: 4px }

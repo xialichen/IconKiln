@@ -3,6 +3,7 @@ import { HardDrive } from 'lucide-react'
 import { Workbench, WorkbenchHeader, type SaveState } from './Workbench'
 import { ModelSettings } from './model/ModelSettings'
 import { ProjectList } from './projects/ProjectList'
+import { recordEdit } from './projects/history'
 import { projectUrl, type Project } from './projects/project'
 import { saveProject } from './projects/save'
 import { enter, type Destination } from './projects/storage'
@@ -24,8 +25,9 @@ export function App() {
     }).catch(() => setSave('failed'))
   }, [])
 
-  function edit(project: Project) {
-    if (!queue.current) return
+  function edit(next: Project) {
+    if (!queue.current || view?.page !== 'workbench') return
+    const project = recordEdit(view.project, next)
     setView({ page: 'workbench', project })
     setSave('pending')
     const pending = queue.current.then(previous => saveProject({ ...project, revision: previous.revision }))
