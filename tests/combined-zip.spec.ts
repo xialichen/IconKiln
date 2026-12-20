@@ -2,17 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
-
-async function add(page: Page, names: string[]) {
-  await page.goto('/')
-  await page.getByRole('button', { name: '导入 SVG' }).click()
-  await page.getByLabel('选择文件').setInputFiles(names.map((name, index) => ({
-    name: name + '.svg', mimeType: 'image/svg+xml',
-    buffer: Buffer.from(`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="${index + 3}"/></svg>`),
-  })))
-  await page.getByRole('button', { name: '确认入库' }).click()
-  await expect(page.getByText('已保存到本机')).toBeVisible()
-}
+import { importSvgFiles } from './fixtures/importSvg'
 
 async function prepare(page: Page) {
   await page.getByRole('button', { name: '图标字体', exact: true }).click()
@@ -40,7 +30,7 @@ async function demo(page: Page, files: Record<string, Uint8Array>, folder: strin
 
 test('默认用通用类和字符，开启逐图标类后本机示例按新名称显示原码位', async ({ page }) => {
   test.setTimeout(90_000)
-  await add(page, ['home'])
+  await importSvgFiles(page, ['home'])
   await prepare(page)
   const classes = page.getByRole('checkbox', { name: '为每枚图标生成 CSS 类' })
   await expect(classes).not.toBeChecked()
@@ -73,7 +63,7 @@ test('默认用通用类和字符，开启逐图标类后本机示例按新名�
 test('逐图标类冲突仅拦截字体，切换范围或关闭选项可继续下载', async ({ page }) => {
   test.setTimeout(60_000)
   await page.setViewportSize({ width: 816, height: 740 })
-  await add(page, ['user name', 'user-name'])
+  await importSvgFiles(page, ['user name', 'user-name'])
   await page.getByRole('button', { name: '生成图标' }).click()
   await prepare(page)
   const classes = page.getByRole('checkbox', { name: '为每枚图标生成 CSS 类' })
@@ -114,7 +104,7 @@ async function glyphs(tab: Page, ext: string) {
 
 test('四种范围单独导出与组合包成员一致，大小写、SVG 码位后缀和四种字体映射稳定', async ({ page }, info) => {
   test.setTimeout(90_000)
-  await add(page, ['search', 'Search', 'mail'])
+  await importSvgFiles(page, ['search', 'Search', 'mail'])
   await page.getByRole('button', { name: '标记 Search', exact: true }).click()
   await page.getByRole('button', { name: /导出设置/ }).click()
   await page.getByLabel('文件名前缀').fill('ui-')
@@ -162,7 +152,7 @@ test('四种范围单独导出与组合包成员一致，大小写、SVG 码位�
 test('准备失败可单独交付 SVG，重试后组合包全部字体失败仍自动交付 SVG 和随包 JSON', async ({ page }, info) => {
   test.setTimeout(90_000)
   await page.context().route(/fonttools.*\.whl$/, route => route.abort(), { times: 1 })
-  await add(page, ['home'])
+  await importSvgFiles(page, ['home'])
   await page.getByRole('button', { name: '导入 SVG' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('SVG 源码').fill('<svg viewBox="0 0 20 20"><rect width="4096" height="4096"/></svg>')
@@ -194,7 +184,7 @@ test('组合包缺少 WOFF2 时保留 SVG 和可用字体，本机示例不引�
   test.setTimeout(60_000)
   await page.context().route(/brotli.*\.whl$/, route => route.abort(), { times: 1 })
   await page.setViewportSize({ width: 816, height: 740 })
-  await add(page, ['home'])
+  await importSvgFiles(page, ['home'])
   await page.getByRole('button', { name: '生成图标' }).click()
   await prepare(page)
   await page.getByRole('checkbox', { name: '为每枚图标生成 CSS 类' }).check()
@@ -218,7 +208,7 @@ test('组合包缺少 WOFF2 时保留 SVG 和可用字体，本机示例不引�
 
 test('项目备份重排后，组合包沿用文件名、类名和码位，点击后的设置变化留给下次导出', async ({ page }, info) => {
   test.setTimeout(90_000)
-  await add(page, ['search', 'Search'])
+  await importSvgFiles(page, ['search', 'Search'])
   await page.getByRole('button', { name: /导出设置/ }).click()
   await page.getByLabel(/追加码位后缀/).check()
   await prepare(page)

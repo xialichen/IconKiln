@@ -3,19 +3,11 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
+import { pasteSvg } from './fixtures/importSvg'
 
 const house = '<svg viewBox="-12 -12 24 24"><path d="M-10 -2L0 -10L10 -2V10H-10Z"/></svg>'
 const dot = '<svg viewBox="0 0 64 32"><circle cx="32" cy="16" r="8"/></svg>'
 const formats = ['otf', 'ttf', 'woff', 'woff2']
-
-async function add(page: Page, name: string, source: string) {
-  await page.getByRole('button', { name: '导入 SVG' }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('SVG 源码').fill(source)
-  await dialog.getByLabel('图标名称').fill(name)
-  await dialog.getByRole('button', { name: '确认入库' }).click()
-  await expect(page.getByText('已保存到本机')).toBeVisible()
-}
 
 async function download(page: Page, name: string, target: string) {
   const pending = page.waitForEvent('download', { timeout: 15_000 })
@@ -31,7 +23,7 @@ test('选用图标字体才准备同源工具，准备期间可入库，失败�
     if (/pyodide|canvaskit|fonttools|python_stdlib|\.wasm|\.whl/.test(request.url())) resources.push(new URL(request.url()))
   })
   await page.goto('/')
-  await add(page, 'house', house)
+  await pasteSvg(page, 'house', house)
   await download(page, '导出 SVG ZIP', info.outputPath('before.zip'))
   expect(resources).toEqual([])
 
@@ -46,7 +38,7 @@ test('选用图标字体才准备同源工具，准备期间可入库，失败�
   await select.click()
   try {
     await expect(page.getByText(/正在准备字体工具/)).toBeVisible()
-    await add(page, 'dot', dot)
+    await pasteSvg(page, 'dot', dot)
   } finally {
     resume()
   }
@@ -69,8 +61,8 @@ test('选用图标字体才准备同源工具，准备期间可入库，失败�
 test('切换范围同步更新字体包和示例，空范围禁用下载', async ({ page }, info) => {
   test.setTimeout(60_000)
   await page.goto('/')
-  await add(page, 'house', house)
-  await add(page, 'dot', dot)
+  await pasteSvg(page, 'house', house)
+  await pasteSvg(page, 'dot', dot)
   await page.getByRole('button', { name: '标记 house' }).click()
   await page.getByRole('button', { name: /导出设置/ }).click()
   await page.getByRole('button', { name: '图标字体' }).click()
@@ -129,11 +121,11 @@ test('解压后从磁盘单独加载四种字体，按原码位绘出屋顶与�
   test.setTimeout(90_000)
   await page.goto('/')
   const name = '屋顶 & <b>家</b>'
-  await add(page, name, house)
-  await add(page, '停用', house)
+  await pasteSvg(page, name, house)
+  await pasteSvg(page, '停用', house)
   await page.getByRole('button', { name: '删除图标' }).click()
   await page.getByRole('button', { name: '确认删除' }).click()
-  await add(page, 'dot', dot)
+  await pasteSvg(page, 'dot', dot)
   const icons = [
     { name, codepoint: 0xf001, svg: await librarySvg(page, name) },
     { name: 'dot', codepoint: 0xf003, svg: await librarySvg(page, 'dot') },
@@ -193,7 +185,7 @@ test('缺少 Brotli 时提示 WOFF2 失败，磁盘示例页只用成功文件�
   test.setTimeout(90_000)
   await page.context().route(/brotli.*\.whl$/, route => route.abort(), { times: 1 })
   await page.goto('/')
-  await add(page, 'house', house)
+  await pasteSvg(page, 'house', house)
   const icon = { name: 'house', codepoint: 0xf001, svg: await librarySvg(page, 'house') }
   await page.getByRole('button', { name: '图标字体' }).click()
   const button = page.getByRole('button', { name: '下载字体 ZIP' })
@@ -220,10 +212,10 @@ test('缺少 Brotli 时提示 WOFF2 失败，磁盘示例页只用成功文件�
 test('SVG 的轮廓超出所有字体可表达的范围时不下载空包，可交付 SVG 并调整范围重试', async ({ page }, info) => {
   test.setTimeout(90_000)
   await page.goto('/')
-  await add(page, 'house', house)
+  await pasteSvg(page, 'house', house)
   await page.getByRole('button', { name: '标记 house' }).click()
   // SVG 画布内有可见图形，折算成字体单位后远端的轮廓坐标超出有符号 16 位范围。
-  await add(page, 'edge', '<svg viewBox="0 0 20 20"><rect width="4096" height="4096"/></svg>')
+  await pasteSvg(page, 'edge', '<svg viewBox="0 0 20 20"><rect width="4096" height="4096"/></svg>')
   const svg = await librarySvg(page, 'edge')
   const downloads: string[] = []
   page.on('download', file => downloads.push(file.suggestedFilename()))
@@ -276,7 +268,7 @@ async function inspectGlyphs(demo: Page, samples: [number, number, string | null
 test('四种字形在变换前展开描边，保留圆环边缘、端帽和折线开口', async ({ page }, info) => {
   test.setTimeout(90_000)
   await page.goto('/')
-  await add(page, 'ring', `<svg viewBox="0 0 100 100" stroke="black" fill="none">
+  await pasteSvg(page, 'ring', `<svg viewBox="0 0 100 100" stroke="black" fill="none">
     <g transform="translate(10,10) scale(2,1)" stroke-width="8">
       <circle transform="translate(5,0)" cx="15" cy="22" r="14"/>
     </g>
@@ -298,7 +290,7 @@ test('四种字形在变换前展开描边，保留圆环边缘、端帽和折�
 test('按各自填充规则保留孔洞，交叠的独立图形不会因绕向相反抵消', async ({ page }, info) => {
   test.setTimeout(90_000)
   await page.goto('/')
-  await add(page, 'holes', `<svg viewBox="0 0 100 100">
+  await pasteSvg(page, 'holes', `<svg viewBox="0 0 100 100">
     <g fill-rule="evenodd">
       <path d="M5 5H45V45H5Z M15 15H35V35H15Z"/>
       <path fill-rule="nonzero" transform="matrix(1 0 0 1 50 0)" d="M5 5H45V45H5Z M15 15H35V35H15Z"/>
@@ -307,7 +299,7 @@ test('按各自填充规则保留孔洞，交叠的独立图形不会因绕向�
     <rect x="55" y="55" width="25" height="40"/>
     <path d="M70 55V95H95V55Z"/>
   </svg>`)
-  await add(page, 'corner', `<svg viewBox="0 0 100 100">
+  await pasteSvg(page, 'corner', `<svg viewBox="0 0 100 100">
     <path fill-rule="evenodd" d="M0 0H74V26H0Z M17 5H54V18H17Z"/>
   </svg>`)
   await page.getByRole('button', { name: '图标字体' }).click()
@@ -344,14 +336,14 @@ json.dumps({
 test('纯色分层用 COLR v0 和 CPAL，四种格式均按绘制顺序着色，图层不占码位', async ({ page }, info) => {
   test.setTimeout(90_000)
   await page.goto('/')
-  await add(page, 'duo', `<svg viewBox="0 0 100 100" fill="red">
+  await pasteSvg(page, 'duo', `<svg viewBox="0 0 100 100" fill="red">
     <rect x="5" y="10" width="60" height="80"/>
     <g color="#00f">
       <rect x="35" y="10" width="60" height="80" fill="currentColor" stroke="rgb(255,0,0)" stroke-width="6"/>
     </g>
   </svg>`)
-  await add(page, 'dot', dot)
-  await add(page, 'overlap', `<svg viewBox="0 0 100 100">
+  await pasteSvg(page, 'dot', dot)
+  await pasteSvg(page, 'overlap', `<svg viewBox="0 0 100 100">
     <rect width="100" height="100" fill="red"/>
     <path fill="blue" fill-rule="evenodd" d="M5 5H65V55H5Z M35 25H95V75H35Z"/>
   </svg>`)
@@ -373,7 +365,7 @@ test('纯色分层用 COLR v0 和 CPAL，四种格式均按绘制顺序着色，
 test('复用图形按引用位置和继承颜色绘制，不把定义或透明图形画进字体', async ({ page }, info) => {
   test.setTimeout(90_000)
   await page.goto('/')
-  await add(page, 'tiles', `<svg viewBox="0 0 100 100">
+  await pasteSvg(page, 'tiles', `<svg viewBox="0 0 100 100">
     <defs>
       <g id="tile"><rect width="20" height="20"/></g>
       <svg id="nested" viewBox="-5 -5 10 10"><circle r="4"/></svg>
@@ -400,7 +392,7 @@ test('下载前按范围提示损失，渐变转为单色，纯文字替换后�
   test.setTimeout(90_000)
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/')
-  await add(page, 'letter', house)
+  await pasteSvg(page, 'letter', house)
   await page.getByRole('button', { name: '图标字体' }).click()
   await expect(page.getByRole('button', { name: '下载字体 ZIP' })).toBeEnabled({ timeout: 30_000 })
   await download(page, '下载字体 ZIP', info.outputPath('original.zip'))
@@ -408,7 +400,7 @@ test('下载前按范围提示损失，渐变转为单色，纯文字替换后�
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('SVG 源码').fill('<svg viewBox="0 0 100 100"><text x="10" y="80" font-size="74">A</text></svg>')
   await dialog.getByRole('button', { name: '确认替换' }).click()
-  await add(page, 'sunset', `<svg viewBox="0 0 100 100">
+  await pasteSvg(page, 'sunset', `<svg viewBox="0 0 100 100">
     <defs>
       <linearGradient id="p"><stop stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient>
       <clipPath id="window"><rect width="75" height="100"/></clipPath>

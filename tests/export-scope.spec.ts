@@ -1,20 +1,10 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
-
-async function add(page: Page, names: string[]) {
-  await page.goto('/')
-  await page.getByRole('button', { name: '导入 SVG' }).click()
-  await page.getByLabel('选择文件').setInputFiles(names.map((name, index) => ({
-    name: name + '.svg', mimeType: 'image/svg+xml',
-    buffer: Buffer.from(`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="${index + 3}"/></svg>`),
-  })))
-  await page.getByRole('button', { name: '确认入库' }).click()
-  await expect(page.getByText('已保存到本机')).toBeVisible()
-}
+import { importSvgFiles } from './fixtures/importSvg'
 
 test('标记随项目和历史保存，临时选中不改标记，重开后清除', async ({ page }) => {
-  await add(page, ['home', 'star'])
+  await importSvgFiles(page, ['home', 'star'])
   const mark = page.getByRole('button', { name: '标记 home' })
   const home = page.getByRole('checkbox', { name: '选中 home' })
   const star = page.getByRole('checkbox', { name: '选中 star' })
@@ -49,7 +39,7 @@ async function download(page: Page, zip: string) {
 }
 
 test('四种导出范围与随包 JSON 一致，空范围不下载，重开后按标记再次交付', async ({ page }) => {
-  await add(page, ['tile', 'home', 'mail', 'star'])
+  await importSvgFiles(page, ['tile', 'home', 'mail', 'star'])
   const settings = page.getByRole('button', { name: /导出设置/ })
   const scope = (name: string) => page.getByRole('radio', { name })
   const zip = page.getByRole('button', { name: '导出 SVG ZIP' })
@@ -99,7 +89,7 @@ test('四种导出范围与随包 JSON 一致，空范围不下载，重开后�
 })
 
 test('大小写不同的文件默认各自交付，预览并保存文件名前后缀和码位，解压后互不覆盖', async ({ page }, info) => {
-  await add(page, ['search', 'Search'])
+  await importSvgFiles(page, ['search', 'Search'])
   const warning = page.getByRole('alert')
   await expect(warning).toContainText(/大小写.*解压.*码位后缀/)
   expect(Object.keys(await download(page, 'case.zip')).sort()).toEqual(['Search.svg', 'icons.json', 'search.svg'])
@@ -135,7 +125,7 @@ test('大小写不同的文件默认各自交付，预览并保存文件名前�
 
 test('长名称截断后路径相同时禁止下载，追加码位保留自定义后缀并清理路径分隔符', async ({ page }) => {
   const common = '木'.repeat(90)
-  await add(page, [common + 'a', common + 'b'])
+  await importSvgFiles(page, [common + 'a', common + 'b'])
   await page.getByRole('button', { name: /导出设置/ }).click()
   await page.getByLabel('文件名前缀').fill('../')
   await page.getByLabel('文件名后缀').fill('-small')
@@ -150,7 +140,7 @@ test('长名称截断后路径相同时禁止下载，追加码位保留自定�
 })
 
 test('系统保留名的保护符、名称和后缀一起计入文件长度限制', async ({ page }) => {
-  await add(page, ['CON.' + 'x'.repeat(250)])
+  await importSvgFiles(page, ['CON.' + 'x'.repeat(250)])
   await page.getByRole('button', { name: /导出设置/ }).click()
   await page.getByLabel('文件名后缀').fill('-small')
   const files = await download(page, 'reserved.zip')

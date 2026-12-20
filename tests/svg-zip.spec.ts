@@ -2,18 +2,10 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
+import { pasteSvg } from './fixtures/importSvg'
 
 const ring = '<svg viewBox="0 0 24 24"><circle id="shape" cx="12" cy="12" r="9" fill="none" stroke="#349" stroke-width="2"/></svg>'
 const tile = '<svg viewBox="0 0 24 24"><path id="shape" style="fill:orange" d="M2 2h20v20H2Z"/><rect x="8" y="8" width="8" height="8" fill="#ac1"/></svg>'
-
-async function add(page: Page, name: string, source: string) {
-  await page.getByRole('button', { name: '导入 SVG' }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('SVG 源码').fill(source)
-  await dialog.getByLabel('图标名称').fill(name)
-  await dialog.getByRole('button', { name: '确认入库' }).click()
-  await expect(page.getByText('已保存到本机')).toBeVisible()
-}
 
 async function librarySvg(page: Page, name: string) {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
@@ -28,8 +20,8 @@ test('未连接模型时整库导出，随包 JSON 和独立、并排内联的 S
   const requests: string[] = []
   page.context().on('request', request => requests.push(request.url()))
   await page.goto('/')
-  await add(page, 'ring', ring)
-  await add(page, '瓷砖', tile)
+  await pasteSvg(page, 'ring', ring)
+  await pasteSvg(page, '瓷砖', tile)
   const icons = [
     { name: 'ring', codepoint: 0xf001, svg: await librarySvg(page, 'ring'), file: 'ring.svg' },
     { name: '瓷砖', codepoint: 0xf002, svg: await librarySvg(page, '瓷砖'), file: '瓷砖.svg' },
@@ -88,7 +80,7 @@ test('空库说明导出前需要先入库，不下载空包', async ({ page }) 
 test('路径分隔符、系统保留名和过长名称只影响文件名，随包 JSON 保留图标名称', async ({ page }, info) => {
   await page.goto('/')
   const names = ['../icon', 'C:\\test', 'CON.txt', 'Lpt²', '木'.repeat(100)]
-  for (const name of names) await add(page, name, ring)
+  for (const name of names) await pasteSvg(page, name, ring)
   const pending = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出 SVG ZIP' }).click()
   const zip = info.outputPath('safe.zip')
@@ -106,8 +98,8 @@ test('路径分隔符、系统保留名和过长名称只影响文件名，随�
 
 test('两个名称对应相同文件名时列出冲突，阻止其中一个 SVG 被覆盖', async ({ page }) => {
   await page.goto('/')
-  await add(page, 'days/sun', ring)
-  await add(page, 'days:sun', tile)
+  await pasteSvg(page, 'days/sun', ring)
+  await pasteSvg(page, 'days:sun', tile)
   const button = page.getByRole('button', { name: '导出 SVG ZIP' })
   await expect(button).toBeDisabled()
   const warning = page.getByRole('alert')
@@ -119,7 +111,7 @@ test('两个名称对应相同文件名时列出冲突，阻止其中一个 SVG 
 
 test('打包资源加载失败可重试，重试后继续入库不改变已开始的交付', async ({ page }, info) => {
   await page.goto('/')
-  await add(page, 'ring', ring)
+  await pasteSvg(page, 'ring', ring)
   const button = page.getByRole('button', { name: '导出 SVG ZIP' })
   await page.context().route(/\.js$/, route => route.abort(), { times: 1 })
   await button.click()
@@ -136,7 +128,7 @@ test('打包资源加载失败可重试，重试后继续入库不改变已开�
   await button.click()
   try {
     await expect(page.getByRole('button', { name: /正在打包 1 枚/ })).toBeDisabled()
-    await add(page, 'tile', tile)
+    await pasteSvg(page, 'tile', tile)
     await expect(page.getByText('2 枚图标')).toBeVisible()
   } finally {
     resume()

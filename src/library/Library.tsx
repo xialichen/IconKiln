@@ -191,7 +191,7 @@ export function Library({ project, onEdit, currentId, setCurrentId, selected, se
               <button className="icon-view" aria-pressed={current === icon} aria-label={'查看 ' + icon.name}
                 ref={current === icon ? currentButton : undefined}
                 onClick={() => setCurrentId(icon.id)} title={icon.name}>
-                <img src={svgImage(icon.svg)} alt="" width={36} height={36} />
+                <img loading="lazy" decoding="async" src={svgImage(icon.svg)} alt="" width={36} height={36} />
                 <span>{icon.name}</span>
               </button>
               <label title="临时选中，刷新后清除">
