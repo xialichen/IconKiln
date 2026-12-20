@@ -105,12 +105,19 @@ test('不能看图时按授权查名称和库内 SVG，服务只收到指定结�
   expect(search).not.toContain('#336699')
   const { id } = icons[0]
   const read = tool('source', 'get_icon', { id, format: 'svg' })
-  followup.finish(calls(read, tool('image', 'get_icon', { id, format: 'preview' })))
+  followup.finish(calls(
+    read,
+    tool('image', 'get_icon', { id, format: 'preview' }),
+    tool('unexpected-size', 'get_icon', { id, format: 'svg', size: 24 }),
+  ))
   await expect(panel.getByRole('img', { name: '当前候选 proposal' })).toBeVisible()
   await page.getByRole('button', { name: '查看 brandMark' }).click()
   const src = await page.getByRole('img', { name: 'brandMark', exact: true }).getAttribute('src')
   const content = result(service.requests[2].body, 'source')
   expect(JSON.parse(content).svg).toBe(decodeURIComponent(src!.split(',')[1]))
+  const rejected = result(service.requests[2].body, 'unexpected-size')
+  expect(rejected).not.toMatch(/brandMark|#336699|<svg/)
+  expect(rejected).toMatch(/参数|格式|尺寸/)
 
   service.replies.push(calls(read), deliver(final))
   await panel.getByRole('button', { name: '再生成一批' }).click()

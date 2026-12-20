@@ -1,6 +1,6 @@
 import { libraryTools, type ToolResult } from './libraryTools'
 import { checkSvg, drawSvg } from '../svg/check'
-import { chatCompletion, containsKey, type Connection } from './chat'
+import { chatCompletion, containsKey, type Connection, type SendResult } from './chat'
 
 export interface Candidate {
   name: string
@@ -38,7 +38,7 @@ interface Task extends GenerationInput {
   lookup?: (name: string, args: unknown) => Promise<ToolResult>
   signal: AbortSignal
   verify: () => void
-  record: (connection: Connection, summary: string) => (result: string) => void
+  record: (connection: Connection, summary: string) => (result: SendResult) => void
   beforeDelivery?: () => Promise<unknown>
   deliver: (candidate: Candidate) => void
   report: (message: string) => void
@@ -155,12 +155,12 @@ export async function generate(task: Task) {
     try {
       reply = await chatCompletion(connection, key, messages, signal, 1024 * 1024, tools)
     } catch {
-      finish('结果未知，未自动重试。')
+      finish({ status: 'unknown', message: '结果未知，未自动重试。' })
       if (signal.reason === 'timeout') return report('等待回复超时，结果未知，未自动重试。请核对服务端记录后再生成。')
       if (signal.aborted) return report('已停止生成，结果未知。已发出的请求无法收回，服务仍可能计费。')
       return report('无法确认请求是否送达，结果未知，未自动重试。请检查网络、跨域设置、本机权限和重定向。')
     }
-    finish('error' in reply ? reply.error : '已收到回复')
+    finish('error' in reply ? { status: 'error', message: reply.error } : { status: 'success', message: '已收到回复' })
     verify()
     if ('error' in reply) return report(reply.error)
     const { message } = reply

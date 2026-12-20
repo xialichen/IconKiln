@@ -1,6 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, History, SlidersHorizontal, X } from 'lucide-react'
-import { chatCompletion, containsKey, openAIKeyPolicy, parseConnection, type Connection } from './chat'
+import { chatCompletion, containsKey, parseConnection, type Connection, type SendResult } from './chat'
 import { grantKey, readGrant } from './grants'
 import './model.css'
 
@@ -17,16 +17,17 @@ function savedConnection() {
 }
 
 interface SendRecord extends Connection {
+  kind: 'test' | 'generation'
   summary: string
-  result?: string
+  result?: SendResult
 }
 
 function useSettings(projectId: string) {
   const [records, setRecords] = useState<SendRecord[]>([])
-  function record(connection: Connection, summary: string) {
-    const entry = { ...connection, summary }
+  function record(connection: Connection, summary: string, kind: SendRecord['kind'] = 'generation') {
+    const entry = { ...connection, summary, kind }
     setRecords(previous => [entry, ...previous])
-    return (result: string) => {
+    return (result: SendResult) => {
       setRecords(previous => previous.map(item => item === entry ? { ...entry, result } : item))
     }
   }
@@ -37,7 +38,7 @@ function useSettings(projectId: string) {
   const [key, setKey] = useState('')
   const session = useMemo(() => new AbortController(), [address, model, key])
   const target = parseConnection(address.trim(), model.trim(), key.trim())
-  const connection = typeof target === 'string' ? null : target
+  const connection = 'endpoint' in target ? target : null
   const scope = connection?.model ? grantKey(projectId, connection) : ''
   const [grantNotice, setGrantNotice] = useState('')
   const [, refresh] = useState(0)
@@ -154,20 +155,20 @@ export function ModelSettings() {
     const request = AbortSignal.any([signal, controller.signal])
     const timer = window.setTimeout(() => controller.abort('timeout'), 20_000)
     setPending(true)
-    const finish = record(connection, '独立样本')
-    let result: string
+    const finish = record(connection, '独立样本', 'test')
+    let result: SendResult
     try {
       const sample = [{ role: 'user', content: '请只回复 OK。' }]
       const reply = await chatCompletion(connection, key.trim(), sample, request, 64 * 1024)
       request.throwIfAborted()
-      result = 'error' in reply ? reply.error : '连接成功'
+      result = 'error' in reply ? { status: 'error', message: reply.error } : { status: 'success', message: '连接成功' }
     } catch {
       if (controller.signal.reason === 'timeout') {
-        result = '测试超时，结果未知，未自动重试。请先核对服务端记录。'
+        result = { status: 'unknown', message: '测试超时，结果未知，未自动重试。请先核对服务端记录。' }
       } else if (request.aborted) {
-        result = '已停止测试，结果未知。已发出的请求无法收回，服务仍可能计费。'
+        result = { status: 'unknown', message: '已停止测试，结果未知。已发出的请求无法收回，服务仍可能计费。' }
       } else {
-        result = '无法确认请求是否送达，结果未知，未自动重试。请检查网络、跨域设置、本机权限和重定向。'
+        result = { status: 'unknown', message: '无法确认请求是否送达，结果未知，未自动重试。请检查网络、跨域设置、本机权限和重定向。' }
       }
     } finally {
       active.current = null
@@ -202,14 +203,14 @@ export function ModelSettings() {
           <label htmlFor="model-key">API Key</label>
           <button onClick={() => changeKey('')} disabled={!key}>清除本页密钥</button>
         </div>
-        <input id="model-key" type="password" autoComplete="off" placeholder="仅供本页认证" disabled={target === openAIKeyPolicy}
+        <input id="model-key" type="password" autoComplete="off" placeholder="仅供本页认证" disabled={'reason' in target && target.reason === 'unsupportedKey'}
           value={key} onChange={e => changeKey(e.target.value)} aria-describedby="model-policy" />
         <p id="model-policy">只用服务方允许网页使用的密钥。刷新、离开或更换地址后需重新填写。</p>
 
         <div className="model-recipient">
           <div><ArrowUpRight size={16} aria-hidden="true" />接收方</div>
           {!address ? <p>填写服务地址后可核对实际请求网址。</p>
-            : typeof target === 'string' ? <p role="alert">{target}</p>
+            : 'reason' in target ? <p role="alert">{target.message}</p>
             : <p><bdi>{target.endpoint}</bdi> · <bdi>{target.model || '待填写模型名'}</bdi></p>}
           <p>仅发送独立样本，不含项目内容或候选。测试可能产生费用。</p>
         </div>
@@ -224,9 +225,11 @@ export function ModelSettings() {
           <h3><History size={16} aria-hidden="true" />本页发送记录</h3>
           {records.length === 0 ? <p>本页还没有发送请求。</p> : (
             <ol>
-              {records.map(({ endpoint, model, summary, result }, index) => (
+              {records.map(({ endpoint, model, kind, summary, result }, index) => (
                 <li key={records.length - index}>
-                  <strong className={result === '连接成功' ? 'model-ok' : ''}>{result ?? (summary === '独立样本' ? '正在测试…' : '已发起，等待回复…')}</strong>
+                  <strong className={kind === 'test' && result?.status === 'success' ? 'model-ok' : ''}>
+                    {result?.message ?? (kind === 'test' ? '正在测试…' : '已发起，等待回复…')}
+                  </strong>
                   <p>{summary} · <bdi>{model}</bdi> · <bdi>{endpoint}</bdi></p>
                 </li>
               ))}

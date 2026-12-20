@@ -4,7 +4,7 @@ export interface Connection {
 }
 
 // https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety
-export const openAIKeyPolicy = '请勿在网页中使用 OpenAI 普通 API Key。请选择允许网页直连的兼容服务及其专用凭据。'
+const openAIKeyPolicy = '请勿在网页中使用 OpenAI 普通 API Key。请选择允许网页直连的兼容服务及其专用凭据。'
 
 export function containsKey(value: string, key: string) {
   if (!key) return false
@@ -16,21 +16,28 @@ export function containsKey(value: string, key: string) {
   }
 }
 
-export function parseConnection(address: string, model: string, key: string): Connection | string {
+type ConnectionIssue = { reason: 'invalid' | 'unsupportedKey'; message: string }
+export type SendResult = { status: 'success' | 'error' | 'unknown'; message: string }
+
+function invalid(message: string): ConnectionIssue {
+  return { reason: 'invalid', message }
+}
+
+export function parseConnection(address: string, model: string, key: string): Connection | ConnectionIssue {
   const url = URL.parse(address)
   if (!url || !/^https?:\/\/[^/]/i.test(address) || /[\s\\]/.test(address)) {
-    return '请输入完整的 HTTPS 服务地址。'
+    return invalid('请输入完整的 HTTPS 服务地址。')
   }
-  if (url.hostname.replace(/\.+$/, '') === 'api.openai.com') return openAIKeyPolicy
+  if (url.hostname.replace(/\.+$/, '') === 'api.openai.com') return { reason: 'unsupportedKey', message: openAIKeyPolicy }
   const loopback = url.hostname === 'localhost' || url.hostname === '[::1]' || /^127(\.\d+){3}$/.test(url.hostname)
-  if (url.protocol !== 'https:' && !loopback) return '公网服务必须使用 HTTPS。'
+  if (url.protocol !== 'https:' && !loopback) return invalid('公网服务必须使用 HTTPS。')
   if (url.username || url.password || /[?#]/.test(address)) {
-    return '请移除地址中的账号、密钥、查询参数或片段。'
+    return invalid('请移除地址中的账号、密钥、查询参数或片段。')
   }
   if (containsKey(address, key) || containsKey(url.href, key) || containsKey(model, key)) {
-    return '请将密钥仅填入 API Key，服务地址和模型名中不能包含密钥。'
+    return invalid('请将密钥仅填入 API Key，服务地址和模型名中不能包含密钥。')
   }
-  if (/[^\x21-\x7e]/.test(key)) return '密钥格式错误，未发送请求。请检查空格或特殊字符。'
+  if (/[^\x21-\x7e]/.test(key)) return invalid('密钥格式错误，未发送请求。请检查空格或特殊字符。')
   const path = url.pathname.replace(/\/+$/, '') || '/v1'
   url.pathname = path.endsWith('/chat/completions') ? path : path + '/chat/completions'
   return { endpoint: url.href, model }

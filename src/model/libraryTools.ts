@@ -8,6 +8,17 @@ const paging = {
   limit: { type: 'integer', minimum: 1, maximum: pageSize },
 }
 
+const searchFields = { query: { type: 'string' }, ...paging }
+const previewSize = { type: 'integer', minimum: 1, maximum: 1024 }
+
+function iconFields(images: boolean) {
+  return {
+    id: { type: 'string' },
+    format: { type: 'string', enum: images ? ['svg', 'preview', 'both'] : ['svg'] },
+    ...(images ? { size: previewSize } : {}),
+  }
+}
+
 export interface ToolResult {
   text: string
   images?: { label: string; url: string }[]
@@ -23,7 +34,7 @@ export function libraryTools(images: boolean) {
       description: '按名称关键词分页查找当前项目图标。只返回名称和本次任务可用的标识。可省略关键词查看全部名称。',
       parameters: {
         type: 'object', additionalProperties: false,
-        properties: { query: { type: 'string' }, ...paging },
+        properties: searchFields,
       },
     },
   }, ...(images ? [{
@@ -41,18 +52,14 @@ export function libraryTools(images: boolean) {
         (images ? '可取预览图、库内 SVG 或两者，预览图默认 72 px。' : '可取库内 SVG。'),
       parameters: {
         type: 'object', required: ['id', 'format'], additionalProperties: false,
-        properties: {
-          id: { type: 'string' },
-          format: { type: 'string', enum: images ? ['svg', 'preview', 'both'] : ['svg'] },
-          ...(images ? { size: { type: 'integer', minimum: 1, maximum: 1024 } } : {}),
-        },
+        properties: iconFields(images),
       },
     },
   }]
 }
 
-function validFields(value: unknown, keys: string[]): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(key => keys.includes(key))
+function validFields(value: unknown, properties: object): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(key => Object.hasOwn(properties, key))
 }
 
 // 只在当前任务中保留查到的标识，不把项目、码位和持久身份交给模型。
@@ -69,7 +76,7 @@ export function referenceLookup(icons: Icon[], key: string, imagesAllowed: boole
   async function lookup(name: string, args: unknown): Promise<ToolResult> {
     const browse = imagesAllowed && name === 'browse_icons'
     if (name === 'search_icons' || browse) {
-      const fields = browse ? ['limit', 'offset'] : ['query', 'limit', 'offset']
+      const fields = browse ? paging : searchFields
       if (!validFields(args, fields)) return { text: '查找参数无效。' }
       const { query = '', offset = 0, limit = pageSize } = args
       if (typeof query !== 'string' || typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0 ||
@@ -100,14 +107,17 @@ export function referenceLookup(icons: Icon[], key: string, imagesAllowed: boole
       }
     }
     if (name === 'get_icon') {
-      if (!validFields(args, ['id', 'format', 'size']) || typeof args.id !== 'string') {
+      const fields = iconFields(imagesAllowed)
+      if (!validFields(args, fields) || typeof args.id !== 'string') {
         return { text: '请提供本次任务的标识和可用的格式。' }
       }
       const { id, format, size = 72 } = args
       const image = format === 'preview' || format === 'both'
       const source = format === 'svg' || format === 'both'
-      if ((!image && !source) || (image && !imagesAllowed) || typeof size !== 'number' ||
-          !Number.isInteger(size) || size < 1 || size > 1024) return { text: '不支持此格式或尺寸。' }
+      if (typeof format !== 'string' || !fields.format.enum.includes(format) || typeof size !== 'number' ||
+          !Number.isInteger(size) || size < previewSize.minimum || size > previewSize.maximum) {
+        return { text: '不支持此格式或尺寸。' }
+      }
       const icon = references.get(id)
       if (!icon || containsKey(icon.svg, key)) return { text: '标识无效或图标不可用。' }
       return {
