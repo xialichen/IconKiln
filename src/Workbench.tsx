@@ -1,0 +1,28 @@
+import { ChevronRight, CircleAlert, CircleCheck, Folders, LoaderCircle } from 'lucide-react'
+import { Library } from './library/Library'
+import type { Project } from './projects/project'
+
+export function Workbench({ project }: { project: Project }) {
+  return (
+    <main className="workbench">
+      <Library project={project} />
+    </main>
+  )
+}
+
+export type SaveState = 'pending' | 'saved' | 'failed'
+
+export function WorkbenchHeader({ project, save }: { project: Project; save: SaveState }) {
+  return (
+    <>
+      <a className="back" href="./"><Folders size={17} aria-hidden="true" />项目列表</a>
+      <ChevronRight className="separator" size={16} aria-hidden="true" />
+      <h1 className="project-name">{project.name}</h1>
+      <span role={save === 'failed' ? 'alert' : 'status'} className={`save ${save}`}>
+        {save === 'pending' && <><LoaderCircle size={16} aria-hidden="true" />保存中…</>}
+        {save === 'saved' && <><CircleCheck size={16} aria-hidden="true" />已保存到本机</>}
+        {save === 'failed' && <><CircleAlert size={16} aria-hidden="true" />保存失败，请保留此页</>}
+      </span>
+    </>
+  )
+}
