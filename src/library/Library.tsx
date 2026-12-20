@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, Copy, Flag, LayoutGrid, Pencil, Replace, Trash2, Upload, X } from 'lucide-react'
+import { Check, Copy, Flag, LayoutGrid, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { ExportSvg } from '../export/ExportSvg'
-import type { Icon, Project } from '../projects/project'
+import { changeIcon, type Icon, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { applyImport, type ImportItem } from './addIcon'
 import { HistoryControls } from './HistoryControls'
@@ -114,16 +114,18 @@ interface LibraryProps {
   selected: Set<string>
   setSelected: (ids: Set<string>) => void
   generation: ReactNode
+  comparing: boolean
+  onModify: (icon: Icon) => void
 }
 
-export function Library({ project, onEdit, currentId, setCurrentId, selected, setSelected, generation }: LibraryProps) {
+export function Library({ project, onEdit, currentId, setCurrentId, selected, setSelected, generation, comparing, onModify }: LibraryProps) {
   const [dialog, setDialog] = useState<'import' | 'replace' | 'delete' | File[]>()
   const drop = useFileDrop(files => { if (onEdit && !dialog) setDialog(files) })
   const [report, setReport] = useState<ImportItem[]>()
   const currentButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     currentButton.current?.scrollIntoView({ block: 'nearest' })
-  }, [currentId])
+  }, [currentId, comparing])
   const current = project.icons.find(icon => icon.id === currentId)
   const importButton = (
     <button className="lib-action primary" disabled={!onEdit} onClick={() => setDialog('import')}>
@@ -150,7 +152,7 @@ export function Library({ project, onEdit, currentId, setCurrentId, selected, se
   function mark(target: Icon) {
     onEdit?.({
       ...project,
-      icons: project.icons.map(icon => icon.id === target.id ? { ...icon, marked: !icon.marked } : icon),
+      icons: project.icons.map(icon => icon.id === target.id ? changeIcon(icon, { marked: !icon.marked }) : icon),
     })
   }
 
@@ -158,7 +160,7 @@ export function Library({ project, onEdit, currentId, setCurrentId, selected, se
     if (!current) return
     onEdit?.({
       ...project,
-      icons: project.icons.map(icon => icon.id === current.id ? { ...icon, ...change } : icon),
+      icons: project.icons.map(icon => icon.id === current.id ? changeIcon(icon, change) : icon),
     })
     setDialog(undefined)
   }
@@ -170,7 +172,7 @@ export function Library({ project, onEdit, currentId, setCurrentId, selected, se
   }
 
   return (
-    <section {...drop} className="library" aria-label="图标库">
+    <section {...drop} className="library" data-comparing={comparing || undefined} aria-label="图标库">
       <div className="library-tools">
         <LayoutGrid size={20} aria-hidden="true" />
         <h2>图标库</h2>
@@ -220,6 +222,9 @@ export function Library({ project, onEdit, currentId, setCurrentId, selected, se
           </div>
           <div className="icon-actions">
             <CopySvg key={current.id} svg={current.svg} />
+            <button className="lib-action generation" title="从这枚图标开始一组新候选" disabled={!onEdit} onClick={() => onModify(current)}>
+              <Sparkles size={16} aria-hidden />AI 修改
+            </button>
             <button className="lib-action" disabled={!onEdit} onClick={() => setDialog('replace')}>
               <Replace size={16} aria-hidden />替换图形
             </button>

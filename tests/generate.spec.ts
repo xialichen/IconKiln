@@ -1,64 +1,13 @@
 import { readFile } from 'node:fs/promises'
-import { createServer } from 'node:http'
-import { expect, test as base, type Page } from '@playwright/test'
-import { listenForModelRequests } from './model-service'
+import { expect, type Page } from '@playwright/test'
+import { calls, configureModel, delayedReply, deliver, key, test, tool, type Service } from './generation-service'
 
-const key = 'placeholder-for-generation-test'
 const prompt = '用两种不同的风格画太阳'
 const ring = { name: 'sun', svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="black"/></svg>' }
 const dot = { name: 'red', svg: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ff3300"/></svg>' }
 
-function deliver(...candidates: typeof dot[]) {
-  return { content: JSON.stringify({ candidates }) }
-}
-
-interface Service {
-  address: string
-  cancelled: number
-  requests: { url?: string; authenticated: boolean; body: string }[]
-  replies: (object | 'no-cors')[]
-}
-
-const test = base.extend<{ service: Service }>({
-  service: async ({}, use) => {
-    const requests: Service['requests'] = []
-    const replies: Service['replies'] = []
-    let cancelled = 0
-    const server = createServer(async (req, res) => {
-      res.setHeader('Access-Control-Allow-Origin', '*')
-      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type')
-      if (req.method === 'OPTIONS') return res.writeHead(204).end()
-      let body = ''
-      for await (const chunk of req) body += chunk
-      requests.push({ url: req.url, authenticated: req.headers.authorization === 'Bearer ' + key, body })
-      res.on('close', () => { if (!res.writableEnded) cancelled++ })
-      const reply = replies.shift()
-      if (!reply) return res.writeHead(401).end()
-      if (reply === 'no-cors') {
-        res.removeHeader('Access-Control-Allow-Origin')
-        return res.end()
-      }
-      res.setHeader('Content-Type', 'application/json')
-      res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', ...await reply } }] }))
-    })
-    const address = await listenForModelRequests(server)
-    try {
-      await use({ address, requests, replies, get cancelled() { return cancelled } })
-    } finally {
-      server.close()
-      server.closeAllConnections()
-    }
-  },
-})
-
 async function start(page: Page, service: Service, requirement = prompt) {
-  if (page.url() === 'about:blank') await page.goto('/')
-  await page.getByRole('button', { name: '连接模型' }).click()
-  const dialog = page.getByRole('dialog', { name: '模型连接' })
-  await dialog.getByLabel('服务地址').fill(service.address)
-  await dialog.getByLabel('模型名').fill('fixture-model')
-  await dialog.getByLabel('API Key').fill(key)
-  await dialog.getByRole('button', { name: '关闭' }).click()
+  await configureModel(page, service)
   await page.getByRole('button', { name: '生成图标' }).click()
   const panel = page.getByRole('region', { name: '候选区' })
   await expect(panel).toContainText(service.address + '/chat/completions')
@@ -141,10 +90,6 @@ test('已有图标不随请求发出，勾选与预览独立，确认后新增�
   await expect(panel.getByRole('checkbox', { name: /勾选候选/ })).toHaveCount(0)
   await expect(panel.getByLabel('图标需求')).toHaveValue('')
 })
-
-function tool(id: string, name: string, args: object) {
-  return { id, type: 'function', function: { name, arguments: JSON.stringify(args) } }
-}
 
 test('再生成一批沿用当前轮要求，使用最新连接和模型能力，各轮均可回看', async ({ page, service }) => {
   service.replies.push(deliver(ring), deliver(dot))
@@ -288,16 +233,6 @@ test('跨轮勾选两枚同名候选，整批新增、撤销和重做，重开�
   expect(new Set(icons.map((icon: { id: string }) => icon.id)).size).toBe(3)
   expect(project.codepoints).toEqual({ [0xf001]: icons[0].id, [0xf002]: icons[1].id, [0xf003]: icons[2].id })
 })
-
-function calls(...tool_calls: ReturnType<typeof tool>[]) {
-  return { content: null, tool_calls }
-}
-
-function delayedReply() {
-  let finish!: (value: object) => void
-  const reply = new Promise<object>(resolve => { finish = resolve })
-  return { reply, finish }
-}
 
 test('窄窗口中停止生成会中止请求，保留已交付的候选和选择，忽略迟到的交稿与试画', async ({ page, service }) => {
   await page.setViewportSize({ width: 520, height: 620 })

@@ -8,6 +8,19 @@ export interface Icon {
   marked?: boolean
 }
 
+// 图形版本仅用于本页候选的复核。历史保留图标对象，另行换回相同 SVG 也会得到新版本。
+const versions = new WeakMap<Icon, Icon>()
+
+export function graphicVersion(icon: Icon) {
+  return versions.get(icon) ?? icon
+}
+
+export function changeIcon(icon: Icon, change: Pick<Icon, 'name'> | Pick<Icon, 'marked'> | Pick<Icon, 'svg'>) {
+  const next = { ...icon, ...change }
+  if (!('svg' in change)) versions.set(next, graphicVersion(icon))
+  return next
+}
+
 export const projectColors = [
   { id: 'orange', name: '橙色', hex: '#e74e14' },
   { id: 'gold', name: '金色', hex: '#c2890e' },
