@@ -128,7 +128,7 @@ export function Library({ project, onEdit, currentId, setCurrentId, selected, se
   }, [currentId, comparing])
   const current = project.icons.find(icon => icon.id === currentId)
   const importButton = (
-    <button className="lib-action primary" disabled={!onEdit} onClick={() => setDialog('import')}>
+    <button className="lib-action primary" title="导入 SVG 或随包 JSON" disabled={!onEdit} onClick={() => setDialog('import')}>
       <Upload size={17} aria-hidden />导入 SVG
     </button>
   )
@@ -187,7 +187,7 @@ export function Library({ project, onEdit, currentId, setCurrentId, selected, se
         <div className="empty">
           <img src="/empty.svg" alt="" width={320} height={190} />
           <h3>图标库还是空的</h3>
-          <p>请先将 SVG 入库，再导出整套图标。图标和字体码位会随项目一起保存。</p>
+          <p>请先导入 SVG 或随包 JSON，确认入库后再导出整套图标。图标和字体码位会随项目一起保存。</p>
           {importButton}
         </div>
       ) : (
