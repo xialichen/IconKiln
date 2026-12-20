@@ -1,11 +1,35 @@
-import { ChevronRight, CircleAlert, CircleCheck, Folders, LoaderCircle } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ChevronRight, CircleAlert, CircleCheck, Folders, LoaderCircle, Sparkles } from 'lucide-react'
+import { addIcon } from './library/addIcon'
+import { CandidatePanel } from './model/CandidatePanel'
 import { Library } from './library/Library'
 import { colorOf, type Project } from './projects/project'
 
 export function Workbench({ project, onEdit }: { project: Project; onEdit?: (next: Project) => void }) {
+  const [currentId, setCurrentId] = useState<string>()
+  const [panel, setPanel] = useState<'open' | 'hidden'>()
+  useEffect(() => {
+    const leave = () => setPanel(undefined)
+    window.addEventListener('pagehide', leave)
+    return () => window.removeEventListener('pagehide', leave)
+  }, [])
+  const generation = panel !== 'open' && (
+    <button className="lib-action generation" onClick={() => setPanel('open')}>
+      <Sparkles size={16} aria-hidden />{panel === 'hidden' ? '查看候选' : '生成图标'}
+    </button>
+  )
   return (
     <main className="workbench">
-      <Library project={project} onEdit={onEdit} />
+      <Library project={project} onEdit={onEdit} currentId={currentId} setCurrentId={setCurrentId} generation={generation} />
+      {panel && (
+        <CandidatePanel open={panel === 'open'} onHide={() => setPanel('hidden')} onClear={() => setPanel(undefined)}
+          onAdopt={onEdit && (candidate => {
+            const next = addIcon(project, candidate.name, candidate.svg)
+            if (!next) return '项目的字体码位已耗尽，请在新项目中入库。'
+            onEdit(next)
+            setCurrentId(next.icons.at(-1)?.id)
+          })} />
+      )}
     </main>
   )
 }

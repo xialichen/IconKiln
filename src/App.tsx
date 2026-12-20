@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { HardDrive } from 'lucide-react'
 import { Workbench, WorkbenchHeader, type SaveState } from './Workbench'
-import { ModelSettings } from './model/ModelSettings'
+import { ModelSession, ModelSettings } from './model/ModelSettings'
 import { ProjectList } from './projects/ProjectList'
 import { projectUrl, type Project } from './projects/project'
 import { saveProject } from './projects/save'
@@ -36,7 +36,7 @@ export function App() {
     }, () => setSave('failed'))
   }
 
-  return (
+  const content = (
     <div className="app">
       <header className="topbar">
         <div className="brand">
@@ -44,7 +44,7 @@ export function App() {
           图铸 <span>IconKiln</span>
         </div>
         {view?.page === 'workbench' && <WorkbenchHeader project={view.project} save={save} />}
-        {view?.page === 'workbench' && <ModelSettings key={view.project.id} />}
+        {view?.page === 'workbench' && <ModelSettings />}
       </header>
 
       {!view && (save === 'failed'
@@ -60,4 +60,5 @@ export function App() {
       </footer>
     </div>
   )
+  return view?.page === 'workbench' ? <ModelSession key={view.project.id}>{content}</ModelSession> : content
 }

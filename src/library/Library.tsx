@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Copy, LayoutGrid, Pencil, Replace, Trash2, Upload, X } from 'lucide-react'
 import type { Icon, Project } from '../projects/project'
 import { svgImage } from '../svg/check'
@@ -103,9 +103,20 @@ function CopySvg({ svg }: { svg: string }) {
   )
 }
 
-export function Library({ project, onEdit }: { project: Project; onEdit?: (next: Project) => void }) {
+interface LibraryProps {
+  project: Project
+  onEdit?: (next: Project) => void
+  currentId?: string
+  setCurrentId: (id?: string) => void
+  generation: ReactNode
+}
+
+export function Library({ project, onEdit, currentId, setCurrentId, generation }: LibraryProps) {
   const [dialog, setDialog] = useState<'import' | 'replace' | 'delete'>()
-  const [currentId, setCurrentId] = useState<string>()
+  const currentButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    currentButton.current?.scrollIntoView({ block: 'nearest' })
+  }, [currentId])
   const current = project.icons.find(icon => icon.id === currentId)
   const importButton = (
     <button className="lib-action primary" disabled={!onEdit} onClick={() => setDialog('import')}>
@@ -143,6 +154,7 @@ export function Library({ project, onEdit }: { project: Project; onEdit?: (next:
         <h2>图标库</h2>
         <span className="count">{project.icons.length} 枚图标</span>
         {project.icons.length > 0 && importButton}
+        {generation}
       </div>
       {project.icons.length === 0 ? (
         <div className="empty">
@@ -154,7 +166,8 @@ export function Library({ project, onEdit }: { project: Project; onEdit?: (next:
       ) : (
         <div className="icon-grid">
           {project.icons.map(icon => (
-            <button key={icon.id} aria-pressed={current === icon} aria-label={'查看 ' + icon.name}
+            <button key={icon.id} ref={current === icon ? currentButton : undefined}
+              aria-pressed={current === icon} aria-label={'查看 ' + icon.name}
               onClick={() => setCurrentId(icon.id)}>
               <img src={svgImage(icon.svg)} alt="" width={36} height={36} />
               <span>{icon.name}</span>
