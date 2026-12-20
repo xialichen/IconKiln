@@ -1,0 +1,95 @@
+{
+  "machine": { "build": "10d7373", "origin": "https://iconkiln.zcy946.workers.dev", "edge": "159.0.4402.55", "date": "2026-12-20T09:46:57.886Z", "os": "10.0.22000", "cpu": "12th Gen Intel(R) Core(TM) i7-12700H", "threads": 20, "memory": 16869548032, "inputs": 1000, "bytes": 231235, "sha256": "f4dd6831f8adf27783e3d7175d20a3f988b99e75993dba196b7e70e28edb2814" },
+  "importing": { "ms": 5708, "feedbackMs": 275 },
+  "saving": { "ms": 9981, "feedbackMs": 287 },
+  "opens": [
+    { "ms": 1903, "feedbackMs": 377 },
+    { "ms": 1724, "feedbackMs": 316 },
+    { "ms": 1840, "feedbackMs": 348 }
+  ],
+  "svg": { "ms": 701, "feedbackMs": 173 },
+  "cold": {
+    "ms": 13483,
+    "feedbackMs": 134,
+    "resources": [
+      { "file": "pyodide.mjs", "start": 24, "end": 259, "transfer": 7682, "decoded": 17758 },
+      { "file": "canvaskit.wasm", "start": 266, "end": 6822, "transfer": 2945740, "decoded": 7317345 },
+      { "file": "pyodide-lock.json", "start": 267, "end": 538, "transfer": 25519, "decoded": 119077 },
+      { "file": "python_stdlib.zip", "start": 268, "end": 8433, "transfer": 2545850, "decoded": 2545550 },
+      { "file": "pyodide.asm.wasm", "start": 268, "end": 9148, "transfer": 3576606, "decoded": 9597892 },
+      { "file": "pyodide.asm.mjs", "start": 269, "end": 8790, "transfer": 266118, "decoded": 1250259 },
+      { "file": "fonttools-4.62.1-py3-none-any.whl", "start": 11535, "end": 12416, "transfer": 1152947, "decoded": 1152647 },
+      { "file": "brotli-1.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl", "start": 11535, "end": 12409, "transfer": 291437, "decoded": 291137 }
+    ]
+  },
+  "font": { "ms": 8425, "feedbackMs": 254 },
+  "firstTotal": 22008,
+  "warm": {
+    "ms": 3565,
+    "feedbackMs": 261,
+    "resources": [
+      { "file": "pyodide.mjs", "start": 20, "end": 21, "transfer": 0, "decoded": 17758 },
+      { "file": "canvaskit.wasm", "start": 29, "end": 70, "transfer": 0, "decoded": 7317345 },
+      { "file": "pyodide-lock.json", "start": 30, "end": 37, "transfer": 0, "decoded": 119077 },
+      { "file": "python_stdlib.zip", "start": 30, "end": 81, "transfer": 0, "decoded": 2545550 },
+      { "file": "pyodide.asm.wasm", "start": 31, "end": 218, "transfer": 0, "decoded": 9597892 },
+      { "file": "pyodide.asm.mjs", "start": 31, "end": 47, "transfer": 0, "decoded": 1250259 },
+      { "file": "fonttools-4.62.1-py3-none-any.whl", "start": 2430, "end": 2432, "transfer": 0, "decoded": 1152647 },
+      { "file": "brotli-1.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl", "start": 2431, "end": 2433, "transfer": 0, "decoded": 291137 }
+    ]
+  },
+  "exports": [
+    { "ms": 7708, "feedbackMs": 186 },
+    { "ms": 5432, "feedbackMs": 158 },
+    { "ms": 5313, "feedbackMs": 165 }
+  ],
+  "backup": { "ms": 165, "feedbackMs": 61 },
+  "restore": { "ms": 4480, "feedbackMs": 57 },
+  "checked": {
+    "standalone": { "bytes": 230141, "sha256": "501b869aeadf495208ffbb7859445ba2af499e6d31693c98746ca2e216ef2c13", "files": 7 },
+    "restored": { "bytes": 273785, "sha256": "8fc7b4a0543d6a979728bb258079e60eddeca2d9fdc94d5b7fb8c845ab6c46f7", "files": 1001 },
+    "combined": [
+      { "bytes": 499373, "sha256": "7c3bcddcb9723e9879231f09bc857103eee070879698bf52aa319d23832f2914", "files": 1007 },
+      { "bytes": 499373, "sha256": "986692ddddec929bf9b4136e7c338ed3cbf25a83236f1b32a7b2260d22e74f9e", "files": 1007 },
+      { "bytes": 499373, "sha256": "18e7764f2cd0046509025b637aaf114390a289a41d9219c6652c473821b1221b", "files": 1007 }
+    ],
+    "backup": { "bytes": 419299, "sha256": "d987eaca7d480c31e4a1dc60caa70c4bf0adf9c7fece9940a6a27b4fc67b8b61" },
+    "svg": { "bytes": 273785, "sha256": "5660928a523f1d8e393c4e9452082b5bd5a735b9d60eaa62098dd0b9d37f923a", "files": 1001 }
+  },
+  "retry": {
+    "build": "10d7373",
+    "failed": { "ms": 31, "feedbackMs": 31 },
+    "retry": { "ms": 9475, "feedbackMs": 35 },
+    "saved": { "ms": 664, "feedbackMs": 30 },
+    "result": { "bytes": 5142, "sha256": "cb0c31e0cf2270d37058d998ceb5dcad8cf61515e57e49228c85346a43b95f52", "files": 7 }
+  },
+  "large": {
+    "build": "10d7373",
+    "samples": [
+      { "ms": 11862, "feedbackMs": 209, "before": 112959488, "peak": 329928704 },
+      { "ms": 59926, "feedbackMs": 478, "before": 323301376, "peak": 1264992256 }
+    ],
+    "zip": { "ms": 1183, "feedbackMs": 714 },
+    "checked": { "bytes": 547670, "sha256": "56dbbc0c9cab7919dc2c77c7d747e72bd656a360d8b9c1327a197b2c8e5d4389", "files": 2001 }
+  },
+  "limits": [
+    { "label": "bytes-524288", "bytes": 524288, "ms": 158, "feedbackMs": 68, "before": 136622080, "peak": 158027776 },
+    { "label": "bytes-1048576", "bytes": 1048576, "ms": 207, "feedbackMs": 115, "before": 158146560, "peak": 195932160 },
+    { "label": "bytes-1048577", "bytes": 1048577, "ms": 209, "feedbackMs": 125, "before": 189071360, "peak": 226160640 },
+    { "label": "depth-16", "bytes": 160, "ms": 92, "feedbackMs": 30, "before": 178597888, "peak": 180977664 },
+    { "label": "depth-32", "bytes": 272, "ms": 129, "feedbackMs": 30, "before": 180072448, "peak": 181153792 },
+    { "label": "depth-33", "bytes": 279, "ms": 40, "feedbackMs": 28, "before": 181170176, "peak": 181960704 },
+    { "label": "elements-2048", "bytes": 8246, "ms": 102, "feedbackMs": 27, "before": 182697984, "peak": 187654144 },
+    { "label": "elements-4096", "bytes": 16438, "ms": 102, "feedbackMs": 28, "before": 187670528, "peak": 194633728 },
+    { "label": "elements-4097", "bytes": 16442, "ms": 43, "feedbackMs": 26, "before": 193740800, "peak": 194338816 },
+    { "label": "uses-1023", "bytes": 19553, "ms": 108, "feedbackMs": 25, "before": 196165632, "peak": 205045760 },
+    { "label": "uses-2047", "bytes": 39009, "ms": 106, "feedbackMs": 27, "before": 203010048, "peak": 216416256 },
+    { "label": "uses-2048", "bytes": 39028, "ms": 44, "feedbackMs": 27, "before": 214716416, "peak": 217948160 },
+    { "label": "path-65536", "bytes": 65579, "ms": 101, "feedbackMs": 25, "before": 216834048, "peak": 221319168 },
+    { "label": "path-131072", "bytes": 131115, "ms": 107, "feedbackMs": 26, "before": 220348416, "peak": 235143168 },
+    { "label": "path-131073", "bytes": 131116, "ms": 53, "feedbackMs": 27, "before": 229040128, "peak": 233234432 },
+    { "label": "side-2048", "bytes": 89, "ms": 32, "feedbackMs": 31, "before": 234217472, "peak": 234217472 },
+    { "label": "side-4096", "bytes": 89, "ms": 34, "feedbackMs": 30, "before": 236707840, "peak": 236707840 },
+    { "label": "side-4097", "bytes": 89, "ms": 44, "feedbackMs": 28, "before": 237985792, "peak": 238284800 }
+  ]
+}
