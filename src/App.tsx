@@ -5,11 +5,13 @@ import { ModelSession, ModelSettings } from './model/ModelSettings'
 import { ProjectList } from './projects/ProjectList'
 import { BackupButton } from './projects/BackupButton'
 import { recordEdit } from './projects/history'
-import { projectUrl, type Project } from './projects/project'
+import { createProject, projectUrl, type Project } from './projects/project'
 import { checkRevision, ProjectConflict, saveProject } from './projects/save'
-import { DatabaseUpgrade, enter, type Destination } from './projects/storage'
+import { addProject, DatabaseUpgrade, enter, type Destination } from './projects/storage'
 
 const warning = {
+  temporary: '临时模式下，刷新或离开此页会丢失改动。请下载项目备份，存储恢复后从项目列表恢复为独立项目。',
+  failed: '本页仍保留改动，强制关闭可能丢失未保存的内容。请检查存储空间和权限后重试，或先下载备份。',
   conflict: '版本冲突，另一个标签页已修改此项目。加载最新版会丢弃本页改动，建议先下载备份。',
   deleted: '另一个标签页已删除此项目。请先下载备份，再从项目列表恢复为独立项目。',
 }
@@ -19,11 +21,13 @@ export function App() {
   const [save, setSave] = useState<SaveState>('pending')
   const [upgrade, setUpgrade] = useState<string>()
   const queue = useRef<Promise<Project> | null>(null)
+  const lastSaved = useRef<Project | null>(null)
   useEffect(() => {
     const id = new URLSearchParams(location.hash.slice(1)).get('project')
       ?? new URLSearchParams(location.search).get('project')
     enter(id, project => setView({ page: 'workbench', project })).then(destination => {
       if (destination.page === 'workbench') {
+        lastSaved.current = destination.project
         queue.current = Promise.resolve(destination.project)
         history.replaceState(null, '', projectUrl(destination.project))
       }
@@ -62,19 +66,33 @@ export function App() {
     return () => window.removeEventListener('beforeunload', warn)
   }, [view?.page, save])
 
+  const canEdit = save === 'temporary' || save === 'failed' || queue.current !== null
   function edit(next: Project) {
-    if (!queue.current || view?.page !== 'workbench') return
+    if (!canEdit || view?.page !== 'workbench') return
     const project = recordEdit(view.project, next)
     setView({ page: 'workbench', project })
+    if (save !== 'failed' && save !== 'temporary') persist(project)
+  }
+
+  function persist(project: Project) {
+    if (!queue.current && (lastSaved.current || save !== 'failed')) return
     setSave('pending')
-    const pending = queue.current.then(previous => saveProject({ ...project, revision: previous.revision }))
+    // 只有首次建库回滚时重试新增。已打开的项目绝不能在重试时重新创建。
+    const pending = queue.current
+      ? queue.current.then(previous => saveProject({ ...project, revision: previous.revision }))
+      : addProject(project)
     queue.current = pending
     pending.then(saved => {
+      if (!lastSaved.current) history.replaceState(null, '', projectUrl(saved))
+      // 后续写入可能失败。重试必须基于本页最后一次成功提交的版本。
+      lastSaved.current = saved
       if (pending !== queue.current) return
       setView({ page: 'workbench', project: saved })
       setSave('saved')
     }, error => {
-      if (pending === queue.current) failed(error)
+      if (pending !== queue.current) return
+      queue.current = lastSaved.current && Promise.resolve(lastSaved.current)
+      failed(error)
     })
   }
 
@@ -89,24 +107,37 @@ export function App() {
         {view?.page === 'workbench' && <ModelSettings />}
       </header>
 
-      {view?.page === 'workbench' && (save === 'conflict' || save === 'deleted' || save === 'outdated') && (
+      {view?.page === 'workbench' && save !== 'pending' && save !== 'saved' && (
         <aside className="save-warning">
-          <p role="alert">{save === 'outdated' ? upgrade : warning[save]}</p>
+          <p role={save === 'failed' ? undefined : 'alert'}>{save === 'outdated' ? upgrade : warning[save]}</p>
           <BackupButton project={view.project} />
+          {save === 'failed' && <button onClick={() => persist(view.project)}>重试保存</button>}
           {save === 'conflict' && <button onClick={() => location.reload()}>加载最新版</button>}
         </aside>
       )}
       {!view && upgrade && <main role="alert">{upgrade}<button onClick={() => location.reload()}>重试</button></main>}
-      {!view && !upgrade && (save === 'failed'
-        ? <main role="alert">无法读取本机项目。请检查浏览器的存储权限。<a href="">重新读取</a></main>
-        : <main role="status">正在读取本机项目…</main>
-      )}
-      {view?.page === 'workbench' && <Workbench project={view.project} onEdit={queue.current ? edit : undefined} />}
+      {!view && !upgrade && (save === 'failed' ? (
+        <main role="alert">
+          <h1>无法读取本机项目</h1>
+          <p>请检查浏览器的存储权限后重试。也可以在临时模式下从空白项目开始。</p>
+          <p>临时改动只保留在此页，刷新或离开会丢失。可下载项目备份带走。</p>
+          <div>
+            <button onClick={() => location.reload()}>重试</button>
+            <button onClick={() => {
+              setView({ page: 'workbench', project: createProject('临时项目') })
+              setSave('temporary')
+            }}>进入临时模式</button>
+          </div>
+        </main>
+      ) : <main role="status">正在读取本机项目…</main>)}
+      {view?.page === 'workbench' && <Workbench project={view.project} onEdit={canEdit ? edit : undefined} />}
       {view?.page === 'list' && <ProjectList projects={view.projects} />}
 
       <footer>
         <HardDrive size={16} aria-hidden="true" />
-        项目仅保存在当前浏览器。清除站点数据会丢失本机项目。
+        {save === 'temporary'
+          ? '临时项目不会自动写入本机，也不会合并到原项目。'
+          : '项目仅保存在当前浏览器。更换设备或浏览器、清除站点数据或结束隐私会话前，可在项目列表下载项目备份，以免丢失改动。'}
         <a href="/THIRD-PARTY.txt" target="_blank" rel="noreferrer">第三方许可</a>
       </footer>
     </div>

@@ -4,7 +4,7 @@ import { clearProjectGrants } from '../model/grants'
 import { colorOf, createProject, projectColors, projectUrl, type Project } from './project'
 import { BackupButton } from './BackupButton'
 import { ProjectConflict, saveProject } from './save'
-import { DatabaseUpgrade, deleteProject, withProjects } from './storage'
+import { addProject, DatabaseUpgrade, deleteProject } from './storage'
 
 export type ProjectAction = { kind: 'create' } | { kind: 'edit' | 'delete'; project: Project }
 
@@ -42,7 +42,7 @@ export function ProjectDialog({ action, onClose, onSave, onDelete }: Props) {
     try {
       if (action.kind === 'create') {
         const project = createProject(name.trim(), color.id)
-        await withProjects<void>('readwrite', store => { store.add(project) })
+        await addProject(project)
         location.assign(projectUrl(project))
         return
       }
