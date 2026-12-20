@@ -3,31 +3,76 @@ import { ChevronRight, CircleAlert, CircleCheck, Folders, LoaderCircle, Sparkles
 import { importIcons } from './library/addIcon'
 import { CandidatePanel } from './model/CandidatePanel'
 import { Library } from './library/Library'
-import { colorOf, type Project } from './projects/project'
+import { changeIcon, colorOf, type Icon, type Project } from './projects/project'
+
+interface CandidateGroup {
+  id: number
+  original?: Icon
+}
 
 export function Workbench({ project, onEdit }: { project: Project; onEdit?: (next: Project) => void }) {
   const [currentId, setCurrentId] = useState<string>()
   const [selected, setSelected] = useState(() => new Set<string>())
-  const [panel, setPanel] = useState<'open' | 'hidden'>()
+  const [groups, setGroups] = useState<CandidateGroup[]>([])
+  const [active, setActive] = useState(0)
+  const [hidden, setHidden] = useState(false)
   useEffect(() => {
     const leave = () => {
-      setPanel(undefined)
+      setGroups([])
+      setHidden(false)
       setSelected(new Set())
     }
     window.addEventListener('pagehide', leave)
     return () => window.removeEventListener('pagehide', leave)
   }, [])
-  const generation = panel !== 'open' && (
-    <button className="lib-action generation" onClick={() => setPanel('open')}>
-      <Sparkles size={16} aria-hidden />{panel === 'hidden' ? '查看候选' : '生成图标'}
+
+  function begin(original?: Icon) {
+    setGroups([...groups, { id: (groups.at(-1)?.id ?? 0) + 1, original }])
+    setActive(groups.length)
+    setHidden(false)
+  }
+
+  function clear() {
+    setGroups(groups.filter((_, i) => i !== active))
+    setActive(Math.max(0, active - 1))
+  }
+
+  function locate(target: Icon) {
+    setCurrentId(target.id)
+    setSelected(new Set([target.id]))
+  }
+
+  const generation = (hidden || !groups.some(group => !group.original)) && (
+    <button className="lib-action generation" onClick={() => hidden ? setHidden(false) : begin()}>
+      <Sparkles size={16} aria-hidden />{hidden ? '查看候选' : '生成图标'}
     </button>
+  )
+  const switchGroup = groups.length > 1 && (
+    <select aria-label="切换候选组" value={active} onChange={event => setActive(Number(event.target.value))}>
+      {groups.map(({ original, id }, i) => (
+        <option key={id} value={i}>第 {id} 组 · {original
+          ? project.icons.find(icon => icon.id === original.id)?.name ?? '已删除'
+          : '生成图标'}</option>
+      ))}
+    </select>
   )
   return (
     <main className="workbench">
       <Library project={project} onEdit={onEdit} currentId={currentId} setCurrentId={setCurrentId}
-        selected={selected} setSelected={setSelected} generation={generation} />
-      {panel && (
-        <CandidatePanel icons={project.icons} open={panel === 'open'} onHide={() => setPanel('hidden')} onClear={() => setPanel(undefined)}
+        selected={selected} setSelected={setSelected} generation={generation}
+        comparing={!hidden && groups.length > 0} onModify={begin} />
+      {groups.map(({ id, original }, index) => (
+        <CandidatePanel key={id} icons={project.icons} original={original}
+          visibility={active !== index ? 'inactive' : hidden ? 'hidden' : 'open'}
+          switchGroup={active === index ? switchGroup : null} onHide={() => setHidden(true)} onClear={clear}
+          onReturn={target => { locate(target); setHidden(true) }}
+          onReplace={onEdit && ((target, svg) => {
+            if (!project.icons.includes(target)) return
+            const updated = changeIcon(target, { svg })
+            onEdit({ ...project, icons: project.icons.map(icon => icon === target ? updated : icon) })
+            locate(target)
+            return updated
+          })}
           onAdopt={onEdit && (candidates => {
             const next = importIcons(project, candidates)
             if (!next) return '项目的字体码位已耗尽，请在新项目中入库。'
@@ -37,7 +82,7 @@ export function Workbench({ project, onEdit }: { project: Project; onEdit?: (nex
             setSelected(new Set(added.map(icon => icon.id)))
             return added
           })} />
-      )}
+      ))}
     </main>
   )
 }
