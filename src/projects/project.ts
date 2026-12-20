@@ -1,21 +1,48 @@
+export interface Icon {
+  id: string
+  name: string
+  svg: string
+  codepoint: number
+}
+
+export const projectColors = [
+  { id: 'orange', name: '橙色', hex: '#e74e14' },
+  { id: 'gold', name: '金色', hex: '#c2890e' },
+  { id: 'green', name: '绿色', hex: '#18855e' },
+  { id: 'blue', name: '蓝色', hex: '#3671cf' },
+  { id: 'purple', name: '紫色', hex: '#8458c9' },
+  { id: 'rose', name: '玫红色', hex: '#cd4976' },
+] as const
+
+type ProjectColor = typeof projectColors[number]['id']
+
 export interface Project {
   id: string
   name: string
+  color: ProjectColor
   createdAt: number
   updatedAt: number
   revision: number
-  icons: { id: string; name: string; svg: string; codepoint: number }[]
+  icons: Icon[]
+  codepoints: Record<number, string>
 }
 
-export function createProject(name: string): Project {
+// 早期保存在浏览器里的项目没有标色，沿用原来的橙色文件夹。
+export function colorOf(project?: Project) {
+  return projectColors.find(color => color.id === project?.color) ?? projectColors[0]
+}
+
+export function createProject(name: string, color: ProjectColor = 'orange'): Project {
   const now = Date.now()
   return {
     id: crypto.randomUUID(),
     name,
+    color,
     createdAt: now,
     updatedAt: now,
     revision: 1,
     icons: [],
+    codepoints: {},
   }
 }
 
