@@ -67,6 +67,9 @@ svg { flex: none }
 .save:not(.pending, .saved) { color: #b43724 }
 .save:not(.saved) svg { color: inherit }
 .save-warning {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -89,7 +92,7 @@ svg { flex: none }
 
 main { flex: 1; min-width: 0 }
 main[role] { display: grid; place-content: center; text-align: center; gap: 14px }
-main[role] a { color: var(--accent); text-decoration: underline }
+main[role="alert"] > div { display: flex; justify-content: center; gap: 10px }
 footer {
   padding: 16px var(--gutter);
   color: var(--muted);

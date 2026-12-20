@@ -70,6 +70,11 @@ export type Destination =
   | { page: 'workbench'; project: Project }
   | { page: 'list'; projects: Project[] }
 
+export async function addProject(project: Project) {
+  await withProjects<void>('readwrite', store => { store.add(project) })
+  return project
+}
+
 // 确认框展示的名称、数量属于这一版，不能据此删除另一页刚保存的新版本。
 export function deleteProject(project: Project) {
   return withProjects<boolean>('readwrite', (store, finish) => {
