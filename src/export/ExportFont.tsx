@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, Package, Type } from 'lucide-react'
+import type { Icon } from '../projects/project'
 import type { FontRequest } from './fontFiles'
 import { downloadSvg, downloadZip } from './download'
 import { classConflicts, fontClass } from './fontClass'
@@ -7,6 +8,30 @@ import { classConflicts, fontClass } from './fontClass'
 type Phase = 'idle' | 'preparing' | 'ready' | 'packing' | 'error'
 type FontResult = 'ready' | 'failed' | { zip: Uint8Array<ArrayBuffer>; failed: string[] }
 const formats = ['TTF', 'OTF', 'WOFF', 'WOFF2']
+
+// 图标管理器已将样式和本地引用写入库内 SVG 的属性，下载之前即可按范围提示。
+const losses = [
+  { match: /<text\b/, message: '字体不绘制文字。纯文字图标保留码位，对应空字形。' },
+  { match: / (fill|stroke)="url\(#/, message: '渐变会转为单色。' },
+  { match: / (clip-path|mask)="url\(#/, message: '字体忽略裁剪和蒙版，可能露出原本被遮挡的部分。' },
+  { match: /<(svg|g|use)\b[^>]* opacity="/, message: '分组透明度会逐层应用，重叠处可能变深。' },
+]
+
+function FontWarnings({ icons }: { icons: Pick<Icon, 'name' | 'svg'>[] }) {
+  const warnings = useMemo(() => losses.map(({ match, message }) => ({
+    message,
+    names: icons.filter(icon => match.test(icon.svg)).map(icon => icon.name),
+  })).filter(warning => warning.names.length), [icons])
+  if (!warnings.length) return null
+  return (
+    <section className="export-warning export-caution" aria-label="字体转换提示">
+      {warnings.map(({ names, message }) => (
+        <p key={message}><strong>{names.join('、')}</strong> · {message}</p>
+      ))}
+      <p>可继续下载字体。需要原效果时，请一并交付 SVG。</p>
+    </section>
+  )
+}
 
 export function ExportFont({ icons, perIconClass, svgConflict, onClassChange }: Omit<FontRequest, 'format'> & {
   svgConflict: boolean
@@ -83,6 +108,7 @@ export function ExportFont({ icons, perIconClass, svgConflict, onClassChange }: 
       </button>
       {open && (
         <div className="font-tools" aria-live="polite">
+          <FontWarnings icons={icons} />
           <div className="font-settings">
             <label>
               <input type="checkbox" checked={perIconClass} disabled={!onClassChange}
