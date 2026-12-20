@@ -171,3 +171,36 @@
   justify-content: flex-end;
   gap: 10px;
 }
+
+.import-rows {
+  max-height: min(42vh, 368px);
+  overflow: auto;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.import-rows li {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  align-items: center;
+  justify-items: start;
+  gap: 12px;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.import-rows li > svg { color: #aa5943; margin-left: 5px }
+.import-rows p { color: #a43721 }
+.import-rows strong { display: block; color: #18855e; font-size: 13px }
+.import-report { color: var(--muted); background: #f9f9f8; padding: 9px 24px; font-size: 13px }
+.import-rows .replace { color: #b3390c }
+.import-svg .import-match { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; cursor: pointer }
+.import-match input { margin: 0; width: 16px; height: 16px; accent-color: var(--accent) }
+.import-match span { color: var(--muted); font-weight: 400 }
+.import-svg [role=status] { overflow-wrap: anywhere }
+.library[data-dropping], .import-svg[data-dropping] { outline: 3px dashed var(--accent); outline-offset: -5px }
+.import-report > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.import-report p { margin-right: auto }
+.import-report button { display: flex; color: #a3390f; border: 0; background: transparent; padding: 4px }
+.import-report button:hover { text-decoration: underline }
+.import-report button[aria-label] { color: var(--muted) }

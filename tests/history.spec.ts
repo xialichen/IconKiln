@@ -168,3 +168,23 @@ test('撤销写入中断时本页保留改动，另一页重开的图形和历�
   await button(reopened, '撤销').click()
   await checkIcon(reopened, 'tile', '<rect')
 })
+
+test('同一批入库的新增与按名称匹配替换一起撤销和重做', async ({ page }) => {
+  await page.goto('/')
+  await add(page, 'tile')
+  await button(page, '导入 SVG').click()
+  await page.getByLabel('选择文件').setInputFiles(['tile.svg', 'dot.svg'].map(name => ({
+    name, mimeType: 'image/svg+xml', buffer: Buffer.from(circle),
+  })))
+  await page.getByLabel('按名称匹配替换').check()
+  await button(page, '确认入库').click()
+  await expect(page.getByText(/新增 1.*替换 1/)).toBeVisible()
+  await button(page, '撤销').click()
+  await expect(page.getByText('1 枚图标')).toBeVisible()
+  await button(page, '查看 tile').click()
+  await checkIcon(page, 'tile', '<rect')
+  await button(page, '重做').click()
+  await checkIcon(page, 'tile', '<circle')
+  await button(page, '查看 dot').click()
+  await checkIcon(page, 'dot', '<circle', 'U+F002')
+})

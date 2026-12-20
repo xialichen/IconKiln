@@ -3,9 +3,10 @@ import { Check, Copy, LayoutGrid, Pencil, Replace, Trash2, Upload, X } from 'luc
 import { ExportSvg } from '../export/ExportSvg'
 import type { Icon, Project } from '../projects/project'
 import { svgImage } from '../svg/check'
-import { addIcon } from './addIcon'
+import { applyImport, type ImportItem } from './addIcon'
 import { HistoryControls } from './HistoryControls'
-import { ImportDialog } from './ImportDialog'
+import { ImportDialog, ImportReport } from './ImportDialog'
+import { useFileDrop } from './useFileDrop'
 import './library.css'
 
 function codepoint(icon: Icon) {
@@ -106,7 +107,9 @@ function CopySvg({ svg }: { svg: string }) {
 }
 
 export function Library({ project, onEdit }: { project: Project; onEdit?: (next: Project) => void }) {
-  const [dialog, setDialog] = useState<'import' | 'replace' | 'delete'>()
+  const [dialog, setDialog] = useState<'import' | 'replace' | 'delete' | File[]>()
+  const drop = useFileDrop(files => { if (onEdit && !dialog) setDialog(files) })
+  const [report, setReport] = useState<ImportItem[]>()
   const [currentId, setCurrentId] = useState<string>()
   const current = project.icons.find(icon => icon.id === currentId)
   const importButton = (
@@ -115,11 +118,12 @@ export function Library({ project, onEdit }: { project: Project; onEdit?: (next:
     </button>
   )
 
-  function adopt(name: string, svg: string) {
-    const next = addIcon(project, name, svg)
+  function adopt(plan: ImportItem[]) {
+    const next = applyImport(project, plan)
     if (!next) return '项目的字体码位已耗尽。可替换现有图形，或在新项目中入库。'
-    onEdit?.(next)
-    setCurrentId(next.icons.at(-1)?.id)
+    setReport(plan.length > 1 ? plan : undefined)
+    onEdit?.(next.project)
+    setCurrentId(next.currentId)
     setDialog(undefined)
   }
 
@@ -139,7 +143,7 @@ export function Library({ project, onEdit }: { project: Project; onEdit?: (next:
   }
 
   return (
-    <section className="library" aria-label="图标库">
+    <section {...drop} className="library" aria-label="图标库">
       <div className="library-tools">
         <LayoutGrid size={20} aria-hidden="true" />
         <h2>图标库</h2>
@@ -148,6 +152,7 @@ export function Library({ project, onEdit }: { project: Project; onEdit?: (next:
         {project.icons.length > 0 && importButton}
         <ExportSvg icons={project.icons} />
       </div>
+      {report && <ImportReport plan={report} onDismiss={() => setReport(undefined)} />}
       {project.icons.length === 0 ? (
         <div className="empty">
           <img src="/empty.svg" alt="" width={320} height={190} />
@@ -186,9 +191,13 @@ export function Library({ project, onEdit }: { project: Project; onEdit?: (next:
           </div>
         </section>
       )}
-      {dialog === 'import' && <ImportDialog onCancel={() => setDialog(undefined)} onAdopt={adopt} />}
+      {(dialog === 'import' || Array.isArray(dialog)) && (
+        <ImportDialog icons={project.icons} initialFiles={Array.isArray(dialog) ? dialog : undefined}
+          onCancel={() => setDialog(undefined)} onAdopt={adopt} />
+      )}
       {dialog === 'replace' && current && (
-        <ImportDialog target={current} onCancel={() => setDialog(undefined)} onAdopt={(_, svg) => update({ svg })} />
+        <ImportDialog icons={project.icons} target={current} onCancel={() => setDialog(undefined)}
+          onAdopt={([item]) => { if ('svg' in item) update({ svg: item.svg }) }} />
       )}
       {dialog === 'delete' && current && (
         <DeleteIconDialog icon={current} onCancel={() => setDialog(undefined)} onConfirm={remove} />
