@@ -144,6 +144,40 @@ test('误选项目备份时指引恢复入口，拒绝未知类型、版本及�
   expect(await backup(page, 'after.json')).toEqual(before)
 })
 
+test('大小写同名回导时默认追加数字，撤销后按名称只更新原两枚', async ({ page }) => {
+  await add(page, [file('search.svg', circle), file('Search.svg', square), file('mail.svg', circle)])
+  const before = await backup(page, 'original.json')
+  const state = (data: typeof before) => data.project.order.map((index: number) => data.icons[index])
+  const [lower, upper, mail] = state(before)
+  await page.getByRole('button', { name: /导出设置/ }).click()
+  await page.getByLabel(/追加码位后缀/).check()
+  await page.getByRole('radio', { name: '当前选中' }).check()
+  for (const name of ['Search', 'search']) await page.getByLabel('选中 ' + name, { exact: true }).check()
+  const path = await manifest(page, '导出 SVG ZIP')
+  const items = JSON.parse(await readFile(path, 'utf8'))
+  expect(items.icons.map((icon: { file: string }) => icon.file)).toEqual(['search-U0xF001.svg', 'Search-U0xF002.svg'])
+  const dialog = await select(page, path)
+  await expect(dialog.getByLabel('按名称匹配替换')).not.toBeChecked()
+  await expect(dialog.getByRole('status')).toContainText(/新增 2.*替换 0.*跳过 0/)
+  await dialog.getByRole('button', { name: '确认入库' }).click()
+  const added = await backup(page, 'added.json')
+  expect(state(added)).toEqual([
+    lower, upper, mail,
+    { ...lower, id: expect.any(String), name: 'search1', codepoint: 0xf004 },
+    { ...upper, id: expect.any(String), name: 'Search1', codepoint: 0xf005 },
+  ])
+  await page.getByRole('button', { name: '撤销', exact: true }).click()
+  items.icons[0].svg = upper.svg
+  items.icons[1].svg = lower.svg
+  await select(page, [file('changed.json', JSON.stringify(items))])
+  await dialog.getByLabel('按名称匹配替换').check()
+  await expect(dialog.getByRole('status')).toContainText(/新增 0.*替换 2.*跳过 0/)
+  await dialog.getByRole('button', { name: '确认入库' }).click()
+  const changed = await backup(page, 'changed.json')
+  expect(state(changed)).toEqual([{ ...lower, svg: upper.svg }, { ...upper, svg: lower.svg }, mail])
+  expect(changed.project.codepoints).toEqual(added.project.codepoints)
+})
+
 for (const button of ['下载字体 ZIP', '下载组合包']) {
   test(button + ' 后拖回随包 JSON，按名称匹配只换图，保留标记、身份和本项目的码位', async ({ page, browser }) => {
     test.slow()
