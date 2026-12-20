@@ -1,5 +1,15 @@
 export class BackupIssue extends Error {}
 
+// 以每次可回到的图标数量计算展开开销。保留全部分支和位置，绝不裁剪历史来满足预算。
+export function checkHistoryBudget(orders: unknown[]) {
+  let entries = 0
+  for (const [step, order] of orders.entries()) {
+    if (!Array.isArray(order)) throw new BackupIssue('历史 #' + step + '的图标顺序无效。')
+    entries += order.length
+    if (entries > 2_000_000) throw new BackupIssue('历史 #' + step + ' 展开后超过 200 万条图标记录。')
+  }
+}
+
 function parse(text: string, offset = 0) {
   try {
     return JSON.parse(text)
@@ -59,10 +69,33 @@ function checkStructure(text: string) {
   }
 }
 
-export const jsonByteLimit = 64 * 1024 * 1024
+const backupMiB = 128
+const deliveryMiB = 64
+export const deliveryByteLimit = deliveryMiB * 1024 * 1024
 
-export async function readJson(file: File, label: string): Promise<unknown> {
-  if (file.size > jsonByteLimit) throw new BackupIssue(label + '超过 64 MiB。')
+function checkBackupSize(bytes: number) {
+  if (bytes > backupMiB * 1024 * 1024) throw new BackupIssue('项目备份超过 ' + backupMiB + ' MiB。')
+}
+
+export function encodeBackup(snapshot: unknown) {
+  let text: string
+  try {
+    text = JSON.stringify(snapshot)
+  } catch (error) {
+    if (error instanceof RangeError) throw new BackupIssue('项目备份超过 ' + backupMiB + ' MiB。')
+    throw error
+  }
+  // UTF-8 至少需要这么多字节。先排除明显超大的快照，再核对实际文件和恢复端的 JSON 限制。
+  checkBackupSize(text.length)
+  const file = new Blob([text], { type: 'application/json' })
+  checkBackupSize(file.size)
+  checkStructure(text)
+  return file
+}
+
+export async function readJson(file: File, kind: 'backup' | 'delivery'): Promise<unknown> {
+  if (kind === 'backup') checkBackupSize(file.size)
+  else if (file.size > deliveryByteLimit) throw new BackupIssue('随包 JSON 超过 ' + deliveryMiB + ' MiB。')
   let text: string
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())

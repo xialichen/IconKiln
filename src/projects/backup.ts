@@ -1,8 +1,10 @@
+import { checkHistoryBudget, encodeBackup } from './backupJson'
 import { historyOf } from './history'
 import { colorOf, defaultExportSettings, type Icon, type Project } from './project'
 
 function snapshot(project: Project) {
   const { current, nodes } = historyOf(project)
+  checkHistoryBudget(nodes.map(node => node.icons))
   const { scope, prefix, suffix, codepointSuffix, perIconClass } = project.exportSettings ?? defaultExportSettings
   // IndexedDB 保留各步之间的对象引用。未编辑的图标只写一次，顺序由各步单独记录。
   const icons: Required<Omit<Icon, 'graphicId'>>[] = []
@@ -36,7 +38,7 @@ function snapshot(project: Project) {
 export type BackupFile = ReturnType<typeof snapshot>
 
 export function downloadBackup(project: Project) {
-  const file = new Blob([JSON.stringify(snapshot(project))], { type: 'application/json' })
+  const file = encodeBackup(snapshot(project))
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
   const name = Array.from(project.name).slice(0, 48).join('').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')

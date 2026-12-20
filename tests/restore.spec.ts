@@ -80,6 +80,40 @@ test('按实际内容识别文件，限制 JSON 嵌套和条目，读取异常�
   await expect(page.getByRole('table').getByRole('link')).toHaveText([projectName])
 })
 
+test('两万枚图标保留五十步标记，完整备份后能再次恢复所有历史和停用码位', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.goto('/')
+  await add(page, ['retired'])
+  await list(page)
+  const { data } = await download(page)
+  const [retired] = data.icons
+  const order = Array.from({ length: 20_000 }, (_, i) => i)
+  data.icons = order.map(i => {
+    const id = crypto.randomUUID()
+    const codepoint = 0xf0000 + i
+    data.project.codepoints[codepoint] = id
+    return { ...retired, id, name: 'item-' + i, codepoint }
+  })
+  data.history = {
+    current: 50,
+    nodes: Array.from({ length: 51 }, (_, step) => {
+      if (step) order[step - 1] = data.icons.push({ ...data.icons[step - 1], marked: true }) - 1
+      return { parent: step ? step - 1 : null, redo: step === 50 ? null : step + 1, order: [...order] }
+    }),
+  }
+  data.project.order = order
+  const path = test.info().outputPath('marked.json')
+  await writeFile(path, JSON.stringify(data))
+  await page.getByLabel('选择项目备份').setInputFiles(path)
+  await expect(page.getByRole('row', { name: /恢复副本/ })).toContainText('20000 枚图标', { timeout: 15_000 })
+  const output = await download(page, 'full.json', copyName)
+  expect(output.data.history.nodes.map(node => node.order.length)).toEqual(Array(51).fill(20_000))
+  expect(output.data.icons.filter(icon => icon.marked)).toHaveLength(50)
+  expect(output.data.project.codepoints[0xf001]).toBe(retired.id)
+  await page.getByLabel('选择项目备份').setInputFiles(output.path)
+  await expect(page.getByRole('table').getByRole('link')).toHaveCount(3, { timeout: 15_000 })
+})
+
 test('区分文件过大、历史展开超限和 JSON 损坏，定位出错步骤或字符', async ({ page }) => {
   await page.goto('/')
   await add(page, ['home'])
@@ -88,15 +122,16 @@ test('区分文件过大、历史展开超限和 JSON 损坏，定位出错步�
   const dataTransfer = await page.evaluateHandle(() => {
     const transfer = new DataTransfer()
     const chunk = new Blob([new Uint8Array(1024 * 1024)])
-    transfer.items.add(new File([...Array(64).fill(chunk), 'x'], 'large.json'))
+    transfer.items.add(new File([...Array(128).fill(chunk), 'x'], 'large.json'))
     return transfer
   })
   await page.getByRole('main').dispatchEvent('drop', { dataTransfer })
   await dataTransfer.dispose()
-  await expect(page.getByRole('alert')).toContainText('64 MiB')
+  await expect(page.getByRole('alert')).toContainText('128 MiB')
   data.history.nodes[0].order = [0]
   data.history.nodes[1].order = Array(1_000_000).fill(0)
-  await reject(page, JSON.stringify(data), /历史 #1.*展开.*100 万/)
+  data.history.nodes.push({ parent: 1, redo: null, order: Array(1_000_000).fill(0) })
+  await reject(page, JSON.stringify(data), /历史 #2.*展开.*200 万/)
   await reject(page, '{"kind":"x",}', /JSON.*语法.*位置 13/)
   await reject(page, text.replace('home', '\\ud800'), /JSON.*Unicode.*位置/)
   await page.reload()

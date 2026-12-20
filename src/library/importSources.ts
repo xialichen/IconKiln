@@ -1,4 +1,4 @@
-import { BackupIssue, jsonByteLimit, readJson } from '../projects/backupJson'
+import { BackupIssue, deliveryByteLimit, readJson } from '../projects/backupJson'
 import { checkSources } from '../svg/check'
 import type { ImportItem } from './addIcon'
 
@@ -15,7 +15,7 @@ export type ImportResult = ImportItem & { packaged?: boolean }
 // 只看第一个非空白字符，文件名和 MIME 类型不能决定导入入口。
 async function isJson(file: File, signal: AbortSignal) {
   const chunk = 64 * 1024
-  for (let start = 0; start < Math.min(file.size, jsonByteLimit) && !signal.aborted; start += chunk) {
+  for (let start = 0; start < Math.min(file.size, deliveryByteLimit) && !signal.aborted; start += chunk) {
     const prefix = (await file.slice(start, start + chunk).text()).trimStart()
     if (prefix) return prefix.startsWith('{') || prefix.startsWith('[')
   }
@@ -24,7 +24,7 @@ async function isJson(file: File, signal: AbortSignal) {
 
 async function readFile(file: File, signal: AbortSignal): Promise<Source[]> {
   if (!await isJson(file, signal)) return [{ source: file.name, name: fileName(file), input: file }]
-  const data = await readJson(file, '随包 JSON') as { kind?: unknown; version?: unknown; icons?: unknown }
+  const data = await readJson(file, 'delivery') as { kind?: unknown; version?: unknown; icons?: unknown }
   if (data.kind === 'iconkiln.project') throw new BackupIssue('这是项目备份，请在项目列表选择「恢复项目」。')
   if (data.kind !== 'iconkiln.icons') throw new BackupIssue('无法识别文件类型，请选择随包 icons.json。')
   if (typeof data.version === 'number' && data.version > 1) throw new BackupIssue('随包 JSON 版本较高，请使用新版图铸。')

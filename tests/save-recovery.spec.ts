@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
 import type { BackupFile } from '../src/projects/backup'
@@ -175,6 +175,64 @@ test('主动进入临时模式后可编辑、导出与备份，存储恢复后�
   await normal.goto(original)
   await expect(normal.getByText('1 枚图标')).toBeVisible()
   await expect(button(normal, '查看 home')).toBeVisible()
+})
+
+async function dropLargeIcons(page: Page, count: number) {
+  // 用 SVG 文字中的空白构造大文件，不增加节点、路径或绘制像素。
+  const dataTransfer = await page.evaluateHandle(n => {
+    const transfer = new DataTransfer()
+    const shape = '<svg viewBox="0 0 24 24"><rect width="18" height="18"/><text>' +
+      '\t'.repeat(416 * 1024) + '</text></svg>'
+    for (let i = 0; i < n; i++) transfer.items.add(new File([shape], 'icon' + i + '.svg'))
+    return transfer
+  }, count)
+  await page.getByRole('region', { name: '图标库' }).dispatchEvent('drop', { dataTransfer })
+  await dataTransfer.dispose()
+  await button(page, '确认入库').click({ timeout: 60_000 })
+}
+
+test('临时模式超过 98 MiB 的项目备份可完整恢复', async ({ page, context }) => {
+  test.setTimeout(120_000)
+  await restrict(page)
+  await page.goto('/')
+  await button(page, '进入临时模式').click()
+  await dropLargeIcons(page, 122)
+  await expect(page.getByText('122 枚图标', { exact: true })).toBeVisible()
+  const path = await download(page, '下载项目备份', 'large.json')
+  expect((await stat(path)).size).toBeGreaterThan(98 * 1024 * 1024)
+  const normal = await context.newPage()
+  await normal.goto('/')
+  await normal.getByRole('link', { name: '项目列表' }).click()
+  await normal.getByLabel('选择项目备份').setInputFiles(path)
+  await expect(normal.getByRole('row', { name: /临时项目/ })).toContainText('122 枚图标', { timeout: 20_000 })
+})
+
+test('保存失败的项目超出恢复预算时不下载残缺文件，保留本页图标和历史', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.goto('/')
+  await expect(page.getByText('已保存到本机')).toBeVisible()
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (...args) {
+      const request = put.apply(this, args)
+      request.addEventListener('success', () => this.transaction.abort())
+      return request
+    }
+  })
+  await add(page, ['home'])
+  await expect(page.getByRole('alert')).toContainText('保存失败')
+  await dropLargeIcons(page, 158)
+  await expect(page.getByText('159 枚图标', { exact: true })).toBeVisible()
+  const downloads: string[] = []
+  page.on('download', file => downloads.push(file.suggestedFilename()))
+  await button(page, '下载项目备份').click()
+  await expect(page.getByText(/未下载.*128 MiB/)).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('保存失败')
+  await button(page, '撤销').click()
+  await expect(page.getByText('1 枚图标', { exact: true })).toBeVisible()
+  await button(page, '重做').click()
+  await expect(button(page, '查看 icon157')).toBeVisible()
+  expect(downloads).toEqual([])
 })
 
 test('失败后再编辑会更新备份提示，重试不会覆盖另一页的新版本', async ({ page }) => {

@@ -4,7 +4,7 @@ import { historyLimit } from './history'
 import { createProject, projectColors, type Project } from './project'
 import { withProjects } from './storage'
 import type { BackupFile } from './backup'
-import { BackupIssue, readJson } from './backupJson'
+import { BackupIssue, checkHistoryBudget, readJson } from './backupJson'
 import { migrations } from './backupVersions'
 
 export { BackupIssue }
@@ -83,7 +83,7 @@ function readHistory({ history, project, icons }: BackupFile) {
   const drawings = new Map<string, string>()
   const used = new Set<number>()
   const parents = new Set<number>()
-  let entries = 0
+  checkHistoryBudget(nodes.map(node => node?.order))
   const restored = nodes.map((node, step) => {
     const where = '历史 #' + step
     fields(node, ['parent', 'redo', 'order'], where)
@@ -91,9 +91,6 @@ function readHistory({ history, project, icons }: BackupFile) {
     // 父节点必须在本节点之前，全部路径最终都回到唯一起点。
     check(step === 0 ? parent === null : index(parent, step), where + '的父节点无效。')
     if (parent !== null) parents.add(parent)
-    check(Array.isArray(order), where + '的图标顺序无效。')
-    entries += order.length
-    check(entries <= 1_000_000, where + ' 展开后超过 100 万条图标记录。')
     const ids = new Set<string>()
     const names = new Set<string>()
     const state = order.map(i => {
@@ -167,7 +164,7 @@ function decode(input: unknown, version: number) {
 type Progress = (done: number, total: number) => void
 
 async function readFile(file: File, progress: Progress) {
-  let input = await readJson(file, '项目备份')
+  let input = await readJson(file, 'backup')
   const version = versionOf(input)
   let snapshot = decode(input, version)
   const { drawings } = snapshot
