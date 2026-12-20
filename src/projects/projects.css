@@ -1,0 +1,66 @@
+.project-tools, .project-actions, .projects button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.project-tools { margin-bottom: 24px; flex-wrap: wrap }
+.projects button, .projects select {
+  border: 1px solid var(--line);
+  background: white;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-weight: 550;
+}
+.projects select { cursor: pointer; padding-right: 6px }
+.project-tools > *:not(h1) { height: 40px }
+.project-tools button[aria-pressed] { padding: 0 10px; margin-right: 6px }
+.project-tools button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft) }
+.projects small { display: block; margin-top: 2px }
+.projects td.no-projects { padding: 48px; text-align: center }
+.projects button:hover { background: #f5f5f4 }
+.projects button.primary { background: var(--accent); border-color: transparent; color: white }
+.projects button.primary:hover { background: #ce4410 }
+.projects button:disabled { opacity: .5; cursor: default }
+.projects .icon-button { padding: 8px; border: none; background: transparent }
+.projects .icon-button:hover { color: var(--ink); background: #efefed }
+.project-row-actions { display: flex; gap: 4px; margin-left: -8px }
+.projects .delete:hover { color: #b43724; background: #fff0ec }
+.projects .danger { color: white; background: #b43724; border-color: transparent }
+.projects .danger:hover { background: #952d1c }
+.projects dialog {
+  color: var(--ink);
+  width: min(410px, 94vw);
+  padding: 24px;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 16px 44px #201c1626;
+}
+.projects dialog::backdrop { background: #24231f54 }
+.projects form { display: grid; gap: 20px }
+.projects dialog h2 { font-size: 20px }
+.projects dialog p { overflow-wrap: anywhere; line-height: 1.8 }
+.projects input[type="text"] {
+  display: block;
+  margin-top: 8px;
+  width: 100%;
+  border: 1px solid #d6d6d4;
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+.projects [role="alert"] { color: #b43724 }
+.project-actions { justify-content: flex-end; margin-top: 6px }
+.projects fieldset { display: flex; gap: 14px; padding: 0; margin: 0; border: none }
+.projects legend { margin-bottom: 12px; padding: 0 }
+.project-swatch { display: grid; place-items: center }
+.project-swatch input {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  border-radius: 50%;
+  background: currentColor;
+  cursor: pointer;
+}
+.project-swatch input:checked { box-shadow: 0 0 0 3px white, 0 0 0 5px currentColor }
+.project-swatch input:focus-visible { outline-offset: 6px }
+.project-swatch svg { position: absolute; color: white; pointer-events: none }
