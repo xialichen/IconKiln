@@ -22,11 +22,15 @@ function finalCandidates(content: string): unknown[] {
   return []
 }
 
-interface Task {
+export interface GenerationInput {
+  prompt: string
+  source?: Candidate
+}
+
+interface Task extends GenerationInput {
   connection: Connection
   key: string
   useTools: boolean
-  prompt: string
   signal: AbortSignal
   deliver: (candidate: Candidate) => void
   report: (message: string) => void
@@ -108,9 +112,10 @@ async function deliverItems(items: unknown[], { key, signal, deliver, report }: 
 }
 
 export async function generate(task: Task) {
-  const { connection, key, prompt, signal, report } = task
-  if (containsKey(prompt, key)) return report('请移除需求中的密钥，未发送请求。')
-  const messages: unknown[] = [{ role: 'system', content: instructions }, { role: 'user', content: prompt }]
+  const { connection, key, prompt, source, signal, report } = task
+  const content = source ? `请修改图标「${source.name}」\n${source.svg}\n修改要求\n${prompt}` : prompt
+  if (containsKey(content, key)) return report('请移除需求或指定图形中的密钥，未发送请求。')
+  const messages: unknown[] = [{ role: 'system', content: instructions }, { role: 'user', content }]
   let lastCall: string | undefined
   let calls = 0
   let delivered = 0
