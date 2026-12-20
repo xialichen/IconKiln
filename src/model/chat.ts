@@ -1,0 +1,96 @@
+export interface Connection {
+  endpoint: string
+  model: string
+}
+
+// https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety
+export const openAIKeyPolicy = '请勿在网页中使用 OpenAI 普通 API Key。请选择允许网页直连的兼容服务及其专用凭据。'
+
+export function containsKey(value: string, key: string) {
+  if (!key) return false
+  if (value.includes(key)) return true
+  try {
+    return decodeURIComponent(value).includes(key)
+  } catch {
+    return false
+  }
+}
+
+export function parseConnection(address: string, model: string, key: string): Connection | string {
+  const url = URL.parse(address)
+  if (!url || !/^https?:\/\/[^/]/i.test(address) || /[\s\\]/.test(address)) {
+    return '请输入完整的 HTTPS 服务地址。'
+  }
+  if (url.hostname.replace(/\.+$/, '') === 'api.openai.com') return openAIKeyPolicy
+  const loopback = url.hostname === 'localhost' || url.hostname === '[::1]' || /^127(\.\d+){3}$/.test(url.hostname)
+  if (url.protocol !== 'https:' && !loopback) return '公网服务必须使用 HTTPS。'
+  if (url.username || url.password || /[?#]/.test(address)) {
+    return '请移除地址中的账号、密钥、查询参数或片段。'
+  }
+  if (containsKey(address, key) || containsKey(url.href, key) || containsKey(model, key)) {
+    return '请将密钥仅填入 API Key，服务地址和模型名中不能包含密钥。'
+  }
+  if (/[^\x21-\x7e]/.test(key)) return '密钥格式错误，未发送请求。请检查空格或特殊字符。'
+  const path = url.pathname.replace(/\/+$/, '') || '/v1'
+  url.pathname = path.endsWith('/chat/completions') ? path : path + '/chat/completions'
+  return { endpoint: url.href, model }
+}
+
+function serviceError(status: number) {
+  if (status === 401) return '认证失败，请检查本页密钥是否有效。'
+  if (status === 403) return '服务拒绝访问，请确认允许网页调用此模型。'
+  if (status === 429) return '请检查调用额度或稍后手动重试。'
+  if (status === 404) return '请核对服务地址和模型名。'
+  return '请核对接口和模型，或稍后手动重试。'
+}
+
+type Completion = { error: string } | { message: { role: 'assistant'; content: string } }
+
+export async function chatCompletion(
+  { endpoint, model }: Connection, key: string, messages: unknown[], signal: AbortSignal, maxBytes: number,
+): Promise<Completion> {
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ model, messages }),
+    credentials: 'omit',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+    cache: 'no-store',
+    signal,
+  })
+  // 服务可能在错误正文中回显认证信息。只用状态码和固定文案提示。
+  if (!response.ok) {
+    await response.body?.cancel()
+    return { error: `HTTP ${response.status} · ${serviceError(response.status)}` }
+  }
+  // 按实际读到的字节计数，也限制压缩过或未标明长度的响应。
+  const reader = response.body?.getReader()
+  if (!reader) return { error: '服务没有返回内容，请核对接口。' }
+  const decoder = new TextDecoder()
+  let bytes = 0
+  let content = ''
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    bytes += value.byteLength
+    if (bytes > maxBytes) {
+      await reader.cancel()
+      return { error: '服务回复过大，已停止读取。请检查模型输出限制。' }
+    }
+    content += decoder.decode(value, { stream: true })
+  }
+  signal.throwIfAborted()
+  const invalid = { error: '响应格式无效，请确认服务支持 Chat Completions。' }
+  let message
+  try {
+    message = JSON.parse(content + decoder.decode())?.choices?.[0]?.message
+  } catch {
+    return invalid
+  }
+  if (message?.refusal) return { error: '模型拒绝了测试请求，请检查模型限制。' }
+  if (message?.role !== 'assistant' || typeof message.content !== 'string' || !message.content.trim()) {
+    return invalid
+  }
+  return { message }
+}

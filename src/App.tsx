@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { HardDrive } from 'lucide-react'
 import { Workbench, WorkbenchHeader, type SaveState } from './Workbench'
+import { ModelSettings } from './model/ModelSettings'
 import { ProjectList } from './projects/ProjectList'
 import { projectUrl, type Project } from './projects/project'
 import { saveProject } from './projects/save'
@@ -43,6 +44,7 @@ export function App() {
           图铸 <span>IconKiln</span>
         </div>
         {view?.page === 'workbench' && <WorkbenchHeader project={view.project} save={save} />}
+        {view?.page === 'workbench' && <ModelSettings key={view.project.id} />}
       </header>
 
       {!view && (save === 'failed'
