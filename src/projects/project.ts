@@ -1,3 +1,5 @@
+import type { ProjectHistory } from './history'
+
 export interface Icon {
   id: string
   name: string
@@ -25,6 +27,7 @@ export interface Project {
   revision: number
   icons: Icon[]
   codepoints: Record<number, string>
+  history?: ProjectHistory
 }
 
 // 早期保存在浏览器里的项目没有标色，沿用原来的橙色文件夹。

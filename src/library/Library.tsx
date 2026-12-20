@@ -4,6 +4,7 @@ import { ExportSvg } from '../export/ExportSvg'
 import type { Icon, Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { applyImport, type ImportItem } from './addIcon'
+import { HistoryControls } from './HistoryControls'
 import { ImportDialog, ImportReport } from './ImportDialog'
 import { useFileDrop } from './useFileDrop'
 import './library.css'
@@ -158,6 +159,7 @@ export function Library({ project, onEdit, currentId, setCurrentId, generation }
         <LayoutGrid size={20} aria-hidden="true" />
         <h2>图标库</h2>
         <span className="count">{project.icons.length} 枚图标</span>
+        <HistoryControls project={project} onEdit={onEdit} />
         {project.icons.length > 0 && importButton}
         {generation}
         <ExportSvg icons={project.icons} />
