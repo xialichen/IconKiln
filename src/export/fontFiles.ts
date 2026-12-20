@@ -7,14 +7,18 @@ function escapeText(text: string) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 }
 
-const css = `@font-face {
+const formats = { woff2: 'woff2', woff: 'woff', ttf: 'truetype', otf: 'opentype' }
+
+function stylesheet(sources: string[]) {
+  return `@font-face {
   font-family: "IconKiln";
-  src: url("./fonts/icons.ttf") format("truetype");
+  src: ${sources.join(',\n       ')};
 }
 .icon {
   font: normal 400 1em/1 "IconKiln";
 }
 `
+}
 
 function demo(icons: FontIcon[]) {
   const rows = icons.map(({ name, codepoint }) => {
@@ -42,11 +46,25 @@ function demo(icons: FontIcon[]) {
 <ul>${rows.join('\n')}</ul></html>`
 }
 
-export function fontZip(icons: FontIcon[], ttf: Uint8Array) {
-  return zipSync({
-    'fonts/icons.ttf': ttf,
-    'style.css': strToU8(css),
+export function fontZip(icons: FontIcon[], fonts: Record<string, Uint8Array>) {
+  const files: Record<string, Uint8Array> = {}
+  const sources: string[] = []
+  const failed: string[] = []
+  for (const [ext, format] of Object.entries(formats)) {
+    if (!fonts[ext]?.length) {
+      failed.push(ext.toUpperCase())
+      continue
+    }
+    const path = 'fonts/icons.' + ext
+    files[path] = fonts[ext]
+    sources.push(`url("./${path}") format("${format}")`)
+  }
+  if (!sources.length) throw new Error('未生成可交付的字体')
+  const zip = zipSync({
+    ...files,
+    'style.css': strToU8(stylesheet(sources)),
     'demo.html': strToU8(demo(icons)),
     'icons.json': strToU8(JSON.stringify({ kind: 'iconkiln.icons', version: 1, icons })),
   })
+  return { zip, failed }
 }
