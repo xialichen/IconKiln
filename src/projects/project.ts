@@ -1,10 +1,18 @@
+export interface Icon {
+  id: string
+  name: string
+  svg: string
+  codepoint: number
+}
+
 export interface Project {
   id: string
   name: string
   createdAt: number
   updatedAt: number
   revision: number
-  icons: { id: string; name: string; svg: string; codepoint: number }[]
+  icons: Icon[]
+  codepoints: Record<number, string>
 }
 
 export function createProject(name: string): Project {
@@ -16,6 +24,7 @@ export function createProject(name: string): Project {
     updatedAt: now,
     revision: 1,
     icons: [],
+    codepoints: {},
   }
 }
 

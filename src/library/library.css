@@ -1,0 +1,138 @@
+.lib-action, .import-title button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #d9d9d7;
+  border-radius: 8px;
+  background: white;
+  min-height: 36px;
+  padding: 7px 15px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.lib-action:hover, .import-title button:hover { background: #f6f6f5 }
+.lib-action.primary {
+  color: white;
+  border-color: #cc420c;
+  background: #d9460e;
+  box-shadow: inset 0 1px #ffffff36, 0 1px 2px #a32c0924;
+}
+.lib-action.primary:hover { background: #c73d08 }
+.lib-action:disabled { cursor: default; opacity: .55 }
+.empty .lib-action { margin-top: 24px; padding: 9px 22px }
+.library-tools .lib-action { margin-left: auto }
+
+.icon-grid {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 12px;
+  padding: 24px;
+}
+.icon-grid button {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 20px 10px 12px;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 13px;
+  font-size: 13px;
+}
+.icon-grid button:hover { background: #f9f9f8 }
+.icon-grid button[aria-pressed=true] {
+  border-color: var(--accent);
+  background: #fff8f4;
+  color: #a3390f;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.icon-grid span, .icon-details h3, .import-file span {
+  display: block;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.icon-details, .import-preview, .import-title, .import-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.icon-details {
+  border-top: 1px solid var(--line);
+  padding: 18px 24px;
+}
+.icon-details > div { min-width: 0 }
+.icon-details h3 { font-size: 16px; margin-bottom: 4px }
+.icon-details span, .import-svg p { color: var(--muted); font-size: 13px }
+.icon-details code { color: var(--ink); padding-left: 6px }
+.copy-svg { display: flex; align-items: center; gap: 12px; margin-left: auto }
+.copy-svg label { color: var(--muted); font-size: 13px }
+.copy-svg textarea { display: block; font-family: Consolas, monospace; width: 100% }
+.icon-details img, .icon-preview {
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: repeating-conic-gradient(#f3f3f2 0 25%, white 0 50%) center / 14px 14px;
+}
+.icon-details img { padding: 10px }
+.icon-preview {
+  height: 72px;
+  width: 72px;
+  display: grid;
+  place-items: center;
+  color: #9d9d9b;
+}
+
+.import-svg {
+  padding: 24px;
+  width: min(480px, 94vw);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+  box-shadow: 0 20px 72px #30231530;
+}
+.import-svg::backdrop { background: #241f194d }
+.import-title { justify-content: space-between; margin-bottom: 22px }
+.import-title h2 { margin: 0; font-size: 19px }
+.import-title button { color: var(--muted); border: none; padding: 6px; min-height: 30px }
+.import-svg label { display: block; font-weight: 550; font-size: 13px }
+.import-svg .import-file {
+  position: relative;
+  padding: 18px 12px;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  color: #b3390c;
+  background: #fffbf8;
+  border: 1px dashed #ecae92;
+  margin-bottom: 18px;
+  font-size: 14px;
+}
+.import-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer }
+.import-file:hover { background: var(--accent-soft) }
+.import-file:focus-within { outline: 2px solid #f99466; outline-offset: 2px }
+.import-svg textarea, .import-preview input {
+  width: 100%;
+  margin-top: 7px;
+  padding: 9px 11px;
+  border: 1px solid #d9d9d7;
+  border-radius: 8px;
+  font-weight: 400;
+}
+.import-svg textarea { font-family: Consolas, monospace; display: block; resize: vertical }
+.import-preview { margin: 18px 0 12px; gap: 12px }
+.import-preview label { flex: 1 }
+.import-svg [role=alert] { color: #b43724 }
+.import-actions {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  margin-top: 22px;
+  justify-content: flex-end;
+  gap: 10px;
+}

@@ -2,10 +2,10 @@ import { ChevronRight, CircleAlert, CircleCheck, Folders, LoaderCircle } from 'l
 import { Library } from './library/Library'
 import type { Project } from './projects/project'
 
-export function Workbench({ project }: { project: Project }) {
+export function Workbench({ project, onEdit }: { project: Project; onEdit?: (next: Project) => void }) {
   return (
     <main className="workbench">
-      <Library project={project} />
+      <Library project={project} onEdit={onEdit} />
     </main>
   )
 }

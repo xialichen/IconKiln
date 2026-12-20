@@ -1,23 +1,39 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { HardDrive } from 'lucide-react'
 import { Workbench, WorkbenchHeader, type SaveState } from './Workbench'
 import { ProjectList } from './projects/ProjectList'
-import { projectUrl } from './projects/project'
+import { projectUrl, type Project } from './projects/project'
+import { saveProject } from './projects/save'
 import { enter, type Destination } from './projects/storage'
 
 export function App() {
   const [view, setView] = useState<Destination | null>(null)
   const [save, setSave] = useState<SaveState>('pending')
+  const queue = useRef<Promise<Project> | null>(null)
   useEffect(() => {
     const id = new URLSearchParams(location.search).get('project')
     enter(id, project => setView({ page: 'workbench', project })).then(destination => {
       if (destination.page === 'workbench') {
+        queue.current = Promise.resolve(destination.project)
         history.replaceState(null, '', projectUrl(destination.project))
       }
       setView(destination)
       setSave('saved')
     }).catch(() => setSave('failed'))
   }, [])
+
+  function edit(project: Project) {
+    if (!queue.current) return
+    setView({ page: 'workbench', project })
+    setSave('pending')
+    const pending = queue.current.then(previous => saveProject({ ...project, revision: previous.revision }))
+    queue.current = pending
+    pending.then(saved => {
+      if (pending !== queue.current) return
+      setView({ page: 'workbench', project: saved })
+      setSave('saved')
+    }, () => setSave('failed'))
+  }
 
   return (
     <div className="app">
@@ -33,7 +49,7 @@ export function App() {
         ? <main role="alert">无法读取本机项目。请检查浏览器的存储权限。<a href="">重新读取</a></main>
         : <main role="status">正在读取本机项目…</main>
       )}
-      {view?.page === 'workbench' && <Workbench project={view.project} />}
+      {view?.page === 'workbench' && <Workbench project={view.project} onEdit={queue.current ? edit : undefined} />}
       {view?.page === 'list' && <ProjectList projects={view.projects} />}
 
       <footer>
