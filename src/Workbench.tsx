@@ -87,7 +87,7 @@ export function Workbench({ project, onEdit }: { project: Project; onEdit?: (nex
   )
 }
 
-export type SaveState = 'pending' | 'saved' | 'failed'
+export type SaveState = 'pending' | 'saved' | 'failed' | 'conflict' | 'deleted' | 'outdated'
 
 export function WorkbenchHeader({ project, save }: { project: Project; save: SaveState }) {
   const color = colorOf(project)
@@ -101,6 +101,8 @@ export function WorkbenchHeader({ project, save }: { project: Project; save: Sav
         {save === 'pending' && <><LoaderCircle size={16} aria-hidden="true" />保存中…</>}
         {save === 'saved' && <><CircleCheck size={16} aria-hidden="true" />已保存到本机</>}
         {save === 'failed' && <><CircleAlert size={16} aria-hidden="true" />保存失败，请保留此页</>}
+        {(save === 'conflict' || save === 'deleted' || save === 'outdated') &&
+          <><CircleAlert size={16} aria-hidden />已暂停保存</>}
       </span>
     </>
   )

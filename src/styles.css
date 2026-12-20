@@ -64,8 +64,28 @@ svg { flex: none }
   white-space: nowrap;
 }
 .save svg { color: #18855e }
-.save.pending svg { color: var(--muted) }
-.save.failed, .save.failed svg { color: #b43724 }
+.save:not(.pending, .saved) { color: #b43724 }
+.save:not(.saved) svg { color: inherit }
+.save-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px var(--gutter);
+  color: #872e1a;
+  background: var(--accent-soft);
+}
+.save-warning p { margin-right: auto }
+.save-warning button, main[role="alert"] button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  background: white;
+  border: 1px solid #e8c9b6;
+  border-radius: 8px;
+}
+.save-warning button:hover, main[role="alert"] button:hover { border-color: var(--accent) }
 
 main { flex: 1; min-width: 0 }
 main[role] { display: grid; place-content: center; text-align: center; gap: 14px }

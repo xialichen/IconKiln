@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import { colorOf, createProject, projectColors, projectUrl, type Project } from './project'
+import { BackupButton } from './BackupButton'
 import { ProjectConflict, saveProject } from './save'
-import { deleteProject, withProjects } from './storage'
+import { DatabaseUpgrade, deleteProject, withProjects } from './storage'
 
 export type ProjectAction = { kind: 'create' } | { kind: 'edit' | 'delete'; project: Project }
 
@@ -25,9 +26,11 @@ export function ProjectDialog({ action, onClose, onSave, onDelete }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(original?.name ?? '')
   const [color, setColor] = useState(colorOf(original))
-  const [state, setState] = useState<'ready' | 'pending' | 'failed' | 'conflict'>('ready')
+  const [state, setState] = useState<'ready' | 'pending' | 'failed' | ProjectConflict | DatabaseUpgrade>('ready')
+  const changes = { name: name.trim(), color: color.id }
   const busy = state === 'pending'
-  const locked = busy || state === 'conflict'
+  const conflict = state instanceof Error
+  const locked = busy || conflict
   const canSubmit = !locked && (deleting || !!name.trim())
 
   useEffect(() => { dialog.current?.showModal() }, [])
@@ -46,11 +49,11 @@ export function ProjectDialog({ action, onClose, onSave, onDelete }: Props) {
         if (!await deleteProject(action.project)) throw new ProjectConflict()
         onDelete(action.project)
       } else {
-        onSave(await saveProject({ ...action.project, name: name.trim(), color: color.id }))
+        onSave(await saveProject({ ...action.project, ...changes }))
       }
       dialog.current?.close()
     } catch (error) {
-      setState(error instanceof ProjectConflict ? 'conflict' : 'failed')
+      setState(error instanceof ProjectConflict || error instanceof DatabaseUpgrade ? error : 'failed')
     }
   }
 
@@ -83,11 +86,14 @@ export function ProjectDialog({ action, onClose, onSave, onDelete }: Props) {
             </fieldset>
           </>
         )}
-        {state === 'conflict' && <p role="alert">项目已被修改或删除，请刷新列表。</p>}
+        {conflict && <p role="alert">{state instanceof DatabaseUpgrade ? state.message
+          : deleting ? '项目已被修改或删除，请刷新列表。'
+          : '项目已被修改或删除。请先备份本页改动，再刷新列表。'}</p>}
+        {conflict && action.kind === 'edit' && <BackupButton project={{ ...action.project, ...changes }} />}
         {state === 'failed' && <p role="alert">{deleting ? '删除失败' : '保存失败'}，请重试。</p>}
         <div className="project-actions">
           <button type="button" disabled={busy} onClick={() => dialog.current?.close()}>取消</button>
-          {state === 'conflict' ? (
+          {conflict ? (
             <button type="button" className="primary" onClick={() => location.reload()}>刷新列表</button>
           ) : (
             <button className={deleting ? 'danger' : 'primary'} disabled={!canSubmit}>
