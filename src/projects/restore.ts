@@ -4,7 +4,7 @@ import { historyLimit } from './history'
 import { createProject, projectColors, type Project } from './project'
 import { withProjects } from './storage'
 import type { BackupFile } from './backup'
-import { BackupIssue, readBackupJson } from './backupJson'
+import { BackupIssue, readJson } from './backupJson'
 import { migrations } from './backupVersions'
 
 export { BackupIssue }
@@ -167,7 +167,7 @@ function decode(input: unknown, version: number) {
 type Progress = (done: number, total: number) => void
 
 async function readFile(file: File, progress: Progress) {
-  let input = await readBackupJson(file)
+  let input = await readJson(file, '项目备份')
   const version = versionOf(input)
   let snapshot = decode(input, version)
   const { drawings } = snapshot
