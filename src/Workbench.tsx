@@ -3,14 +3,18 @@ import { ChevronRight, CircleAlert, CircleCheck, Folders, LoaderCircle, Sparkles
 import { importIcons } from './library/addIcon'
 import { CandidatePanel } from './model/CandidatePanel'
 import { Library } from './library/Library'
-import { changeIcon, colorOf, type Icon, type Project } from './projects/project'
+import { graphicVersion, updateIcon, colorOf, type Icon, type Project } from './projects/project'
 
 interface CandidateGroup {
   id: number
   original?: Icon
 }
 
-export function Workbench({ project, onEdit }: { project: Project; onEdit?: (next: Project) => void }) {
+export function Workbench({ project, onEdit, refreshCandidates }: {
+  project: Project
+  onEdit?: (next: Project, previous?: Project) => void
+  refreshCandidates: () => Promise<Project | undefined>
+}) {
   const [currentId, setCurrentId] = useState<string>()
   const [selected, setSelected] = useState(() => new Set<string>())
   const [groups, setGroups] = useState<CandidateGroup[]>([])
@@ -62,22 +66,28 @@ export function Workbench({ project, onEdit }: { project: Project; onEdit?: (nex
         selected={selected} setSelected={setSelected} generation={generation}
         comparing={!hidden && groups.length > 0} onModify={begin} />
       {groups.map(({ id, original }, index) => (
-        <CandidatePanel key={id} icons={project.icons} original={original}
+        <CandidatePanel key={id} icons={project.icons} original={original} refresh={refreshCandidates}
           visibility={active !== index ? 'inactive' : hidden ? 'hidden' : 'open'}
           switchGroup={active === index ? switchGroup : null} onHide={() => setHidden(true)} onClear={clear}
           onReturn={target => { locate(target); setHidden(true) }}
-          onReplace={onEdit && ((target, svg) => {
-            if (!project.icons.includes(target)) return
-            const updated = changeIcon(target, { svg })
-            onEdit({ ...project, icons: project.icons.map(icon => icon === target ? updated : icon) })
-            locate(target)
-            return updated
+          onReplace={onEdit && (async (target, svg) => {
+            const latest = await refreshCandidates()
+            if (!latest) return
+            const current = latest.icons.find(icon => icon.id === target.id)
+            if (!current || current.name !== target.name || graphicVersion(current) !== graphicVersion(target)) return
+            const next = updateIcon(latest, current, { svg })
+            onEdit(next.project, latest)
+            locate(next.updated)
+            return next.updated
           })}
-          onAdopt={onEdit && (candidates => {
-            const next = importIcons(project, candidates)
+          onAdopt={onEdit && (async candidates => {
+            const latest = await refreshCandidates()
+            if (!latest) return
+            const current = original && latest.icons.find(icon => icon.id === original.id)
+            const next = importIcons(latest, current ? [{ ...candidates[0], name: current.name }] : candidates)
             if (!next) return '项目的字体码位已耗尽，请在新项目中入库。'
-            onEdit(next)
-            const added = next.icons.slice(project.icons.length)
+            onEdit(next, latest)
+            const added = next.icons.slice(latest.icons.length)
             setCurrentId(added.at(-1)?.id)
             setSelected(new Set(added.map(icon => icon.id)))
             return added

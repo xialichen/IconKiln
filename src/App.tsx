@@ -4,15 +4,15 @@ import { Workbench, WorkbenchHeader, type SaveState } from './Workbench'
 import { ModelSession, ModelSettings } from './model/ModelSettings'
 import { ProjectList } from './projects/ProjectList'
 import { BackupButton } from './projects/BackupButton'
-import { recordEdit } from './projects/history'
+import { recordEdit, restoreGraphicVersions } from './projects/history'
 import { createProject, projectUrl, type Project } from './projects/project'
-import { checkRevision, ProjectConflict, saveProject } from './projects/save'
+import { checkRevision, latestProject, ProjectConflict, saveProject } from './projects/save'
 import { addProject, DatabaseUpgrade, enter, type Destination } from './projects/storage'
 
 const warning = {
   temporary: '临时模式下，刷新或离开此页会丢失改动。请下载项目备份，存储恢复后从项目列表恢复为独立项目。',
   failed: '本页仍保留改动，强制关闭可能丢失未保存的内容。请检查存储空间和权限后重试，或先下载备份。',
-  conflict: '版本冲突，另一个标签页已修改此项目。加载最新版会丢弃本页改动，建议先下载备份。',
+  conflict: '版本冲突，另一个标签页已修改此项目。加载最新版会丢弃本页改动，保留未入库候选。建议先下载备份。',
   deleted: '另一个标签页已删除此项目。请先下载备份，再从项目列表恢复为独立项目。',
 }
 
@@ -20,7 +20,9 @@ export function App() {
   const [view, setView] = useState<Destination | null>(null)
   const [save, setSave] = useState<SaveState>('pending')
   const [upgrade, setUpgrade] = useState<string>()
+  const [reload, setReload] = useState<'idle' | 'loading' | 'failed'>('idle')
   const queue = useRef<Promise<Project> | null>(null)
+  const draft = useRef<Project | null>(null)
   const lastSaved = useRef<Project | null>(null)
   useEffect(() => {
     const id = new URLSearchParams(location.hash.slice(1)).get('project')
@@ -66,10 +68,52 @@ export function App() {
     return () => window.removeEventListener('beforeunload', warn)
   }, [view?.page, save])
 
+  function showLatest(project: Project) {
+    draft.current = null
+    lastSaved.current = restoreGraphicVersions(project)
+    queue.current = Promise.resolve(project)
+    setView({ page: 'workbench', project })
+    setSave('saved')
+  }
+
+  async function loadLatest() {
+    if (view?.page !== 'workbench' || reload === 'loading') return
+    setReload('loading')
+    try {
+      // 同一项目内加载最新版，不刷新页面或清空用户还未采用的候选。
+      showLatest(await latestProject(view.project.id))
+      setReload('idle')
+    } catch (error) {
+      if (error instanceof DatabaseUpgrade || error instanceof ProjectConflict) failed(error)
+      setReload('failed')
+    }
+  }
+
+  async function refreshCandidates() {
+    const pending = queue.current
+    if (view?.page !== 'workbench') return
+    if (!pending) return save === 'temporary' || save === 'failed' ? view.project : undefined
+    try {
+      const current = await pending
+      const latest = await latestProject(current.id)
+      if (pending !== queue.current) return
+      if (latest.revision === current.revision) return draft.current ?? current
+      // 只同步没有本页改动的项目，不在用户确认其他操作时切走底稿。
+      if (draft.current || document.querySelector('dialog[open]') || document.activeElement instanceof HTMLInputElement) {
+        throw new ProjectConflict()
+      }
+      showLatest(latest)
+      return latest
+    } catch (error) {
+      if (pending === queue.current) failed(error)
+    }
+  }
+
   const canEdit = save === 'temporary' || save === 'failed' || queue.current !== null
-  function edit(next: Project) {
+  function edit(next: Project, previous?: Project) {
     if (!canEdit || view?.page !== 'workbench') return
-    const project = recordEdit(view.project, next)
+    const project = recordEdit(previous ?? view.project, next)
+    draft.current = project
     setView({ page: 'workbench', project })
     if (save !== 'failed' && save !== 'temporary') persist(project)
   }
@@ -87,6 +131,7 @@ export function App() {
       // 后续写入可能失败。重试必须基于本页最后一次成功提交的版本。
       lastSaved.current = saved
       if (pending !== queue.current) return
+      draft.current = null
       setView({ page: 'workbench', project: saved })
       setSave('saved')
     }, error => {
@@ -112,7 +157,12 @@ export function App() {
           <p role={save === 'failed' ? undefined : 'alert'}>{save === 'outdated' ? upgrade : warning[save]}</p>
           <BackupButton project={view.project} />
           {save === 'failed' && <button onClick={() => persist(view.project)}>重试保存</button>}
-          {save === 'conflict' && <button onClick={() => location.reload()}>加载最新版</button>}
+          {save === 'conflict' && (
+            <button disabled={reload === 'loading'} onClick={loadLatest}>
+              {reload === 'loading' ? '正在加载…' : '加载最新版'}
+            </button>
+          )}
+          {save === 'conflict' && reload === 'failed' && <p role="alert">无法读取最新版，已保留本页内容，请重试。</p>}
         </aside>
       )}
       {!view && upgrade && <main role="alert">{upgrade}<button onClick={() => location.reload()}>重试</button></main>}
@@ -130,7 +180,7 @@ export function App() {
           </div>
         </main>
       ) : <main role="status">正在读取本机项目…</main>)}
-      {view?.page === 'workbench' && <Workbench project={view.project} onEdit={canEdit ? edit : undefined} />}
+      {view?.page === 'workbench' && <Workbench project={view.project} refreshCandidates={refreshCandidates} onEdit={canEdit ? edit : undefined} />}
       {view?.page === 'list' && <ProjectList projects={view.projects} />}
 
       <footer>

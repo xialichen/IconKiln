@@ -45,17 +45,18 @@ function Preview({ candidate, source, label }: { candidate: Candidate; source?: 
 
 interface CandidateProps {
   icons: Icon[]
+  refresh: () => Promise<unknown>
   original?: Icon
   switchGroup: ReactNode
   onReturn: (target: Icon) => void
-  onReplace?: (target: Icon, svg: string) => Icon | undefined
+  onReplace?: (target: Icon, svg: string) => Promise<Icon | undefined>
   visibility: 'open' | 'hidden' | 'inactive'
   onHide: () => void
   onClear: () => void
-  onAdopt?: (candidates: Candidate[]) => Icon[] | string
+  onAdopt?: (candidates: Candidate[]) => Promise<Icon[] | string | undefined>
 }
 
-export function CandidatePanel({ icons, original, switchGroup, visibility, onHide, onClear, onAdopt, onReplace, onReturn }: CandidateProps) {
+export function CandidatePanel({ icons, refresh, original, switchGroup, visibility, onHide, onClear, onAdopt, onReplace, onReturn }: CandidateProps) {
   const { connection, key, signal, dialog: settings, access, changeGrant, grantNotice, record } = useModel()
   const clearTitle = useId()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -103,16 +104,22 @@ export function CandidatePanel({ icons, original, switchGroup, visibility, onHid
     setSelected(next)
   }
 
-  function replace() {
-    if (!target || !canReplace) return
-    const updated = onReplace?.(target, preview.svg)
+  const [checking, setChecking] = useState(false)
+  async function replace() {
+    if (!target || !canReplace || !onReplace) return
+    setChecking(true)
+    const updated = await onReplace(target, preview.svg)
+    setChecking(false)
     if (updated) setVersions(new Map(versions).set(graphicVersion(updated), preview))
   }
 
-  function adopt() {
+  async function adopt() {
     const batch = original ? [preview] : [...selected]
     if (!batch.length || !onAdopt) return
-    const result = onAdopt(original ? [{ name: (target ?? original).name, svg: preview.svg }] : batch)
+    setChecking(true)
+    const result = await onAdopt(original ? [{ name: (target ?? original).name, svg: preview.svg }] : batch)
+    setChecking(false)
+    if (!result) return
     if (typeof result === 'string') return setErrors(previous => [...previous, result])
     const next = new Map(byId)
     result.forEach((icon, i) => next.set(icon.id, batch[i]))
@@ -156,7 +163,7 @@ export function CandidatePanel({ icons, original, switchGroup, visibility, onHid
       if (canRead) library.current = referenceLookup(icons, key.trim(), capability === 'tools', verify)
       await generate({
         ...input, connection, capability, lookup: library.current?.lookup, key: key.trim(),
-        signal: request, verify, record, report, deliver,
+        signal: request, verify, record, report, deliver, beforeDelivery: original && refresh,
       })
     } catch {
       if (request.reason === 'timeout') report('本机处理超时，后续请求未发送。请减少本次生成数量后重试。')
@@ -300,18 +307,18 @@ export function CandidatePanel({ icons, original, switchGroup, visibility, onHid
         <div className="candidate-row candidate-confirm">
           {original ? (
             <>
-              <button className="lib-action" disabled={!onAdopt || adopted.has(preview)} onClick={adopt}>
+              <button className="lib-action" disabled={checking || !onAdopt || adopted.has(preview)} onClick={adopt}>
                 <Plus size={16} aria-hidden />{adopted.has(preview) ? '已另存' : '另存为新图标'}
               </button>
               {target && (
-                <button className="lib-action primary" disabled={!onReplace || !canReplace} onClick={replace}
+                <button className="lib-action primary" disabled={checking || !onReplace || !canReplace} onClick={replace}
                   title={applied === preview ? undefined : '替换 ' + target.name}>
                   <span>{applied === preview ? '当前版本' : '替换 ' + target.name}</span>
                 </button>
               )}
             </>
           ) : (
-            <button className="lib-action primary" disabled={!selected.size || !onAdopt} onClick={adopt}>
+            <button className="lib-action primary" disabled={checking || !selected.size || !onAdopt} onClick={adopt}>
               <Plus size={16} aria-hidden />加入图标库（{selected.size}）
             </button>
           )}

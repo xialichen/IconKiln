@@ -39,6 +39,7 @@ interface Task extends GenerationInput {
   signal: AbortSignal
   verify: () => void
   record: (connection: Connection, summary: string) => (result: string) => void
+  beforeDelivery?: () => Promise<unknown>
   deliver: (candidate: Candidate) => void
   report: (message: string) => void
 }
@@ -97,7 +98,9 @@ async function render(args: unknown, { signal, verify, key }: Task): Promise<Too
 
 const instructions = '根据用户要求创作多个独立的 SVG 图标。使用完整的 SVG 源码，不引入外部资源或脚本。可直接交稿，工具均为可选。最终交稿只回复 JSON {"candidates":[{"name":"图标名","svg":"完整 SVG 源码"}]}。'
 
-async function deliverItems(items: unknown[], { key, signal, verify, deliver, report }: Task, references: Set<string>) {
+async function deliverItems(items: unknown[], { key, signal, verify, deliver, report, beforeDelivery }: Task, references: Set<string>) {
+  await beforeDelivery?.()
+  verify()
   let accepted = 0
   if (items.length > 64) {
     report('单次交稿超过 64 枚，已跳过超出部分。')

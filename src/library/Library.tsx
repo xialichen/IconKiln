@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Copy, Flag, LayoutGrid, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { ExportSvg } from '../export/ExportSvg'
-import { changeIcon, type Icon, type Project } from '../projects/project'
+import { updateIcon, type Icon, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { applyImport, type ImportItem } from './addIcon'
 import { HistoryControls } from './HistoryControls'
@@ -150,18 +150,12 @@ export function Library({ project, onEdit, currentId, setCurrentId, selected, se
   }
 
   function mark(target: Icon) {
-    onEdit?.({
-      ...project,
-      icons: project.icons.map(icon => icon.id === target.id ? changeIcon(icon, { marked: !icon.marked }) : icon),
-    })
+    onEdit?.(updateIcon(project, target, { marked: !target.marked }).project)
   }
 
   function update(change: Pick<Icon, 'name'> | Pick<Icon, 'svg'>) {
     if (!current) return
-    onEdit?.({
-      ...project,
-      icons: project.icons.map(icon => icon.id === current.id ? changeIcon(icon, change) : icon),
-    })
+    onEdit?.(updateIcon(project, current, change).project)
     setDialog(undefined)
   }
 

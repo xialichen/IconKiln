@@ -14,8 +14,16 @@ export function graphicVersion(icon: Icon) {
   return icon.graphicId ?? icon.id
 }
 
-export function changeIcon(icon: Icon, change: Pick<Icon, 'name'> | Pick<Icon, 'marked'> | Pick<Icon, 'svg'>) {
+type IconChange = Pick<Icon, 'name'> | Pick<Icon, 'marked'> | Pick<Icon, 'svg'>
+
+export function changeIcon(icon: Icon, change: IconChange) {
   return 'svg' in change ? { ...icon, ...change, graphicId: crypto.randomUUID() } : { ...icon, ...change }
+}
+
+export function updateIcon(project: Project, target: Icon, change: IconChange) {
+  const updated = changeIcon(target, change)
+  const icons = project.icons.map(icon => icon === target ? updated : icon)
+  return { project: { ...project, icons }, updated }
 }
 
 export const projectColors = [
