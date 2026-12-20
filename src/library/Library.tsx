@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, LayoutGrid, Pencil, Replace, Trash2, Upload, X } from 'lucide-react'
+import { ExportSvg } from '../export/ExportSvg'
 import type { Icon, Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { applyImport, type ImportItem } from './addIcon'
@@ -147,13 +148,14 @@ export function Library({ project, onEdit }: { project: Project; onEdit?: (next:
         <h2>图标库</h2>
         <span className="count">{project.icons.length} 枚图标</span>
         {project.icons.length > 0 && importButton}
+        <ExportSvg icons={project.icons} />
       </div>
       {report && <ImportReport plan={report} onDismiss={() => setReport(undefined)} />}
       {project.icons.length === 0 ? (
         <div className="empty">
           <img src="/empty.svg" alt="" width={320} height={190} />
           <h3>图标库还是空的</h3>
-          <p>入库后的图标和字体码位会随项目一起保存。</p>
+          <p>请先将 SVG 入库，再导出整套图标。图标和字体码位会随项目一起保存。</p>
           {importButton}
         </div>
       ) : (

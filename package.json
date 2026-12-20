@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "css-tree": "3.1.0",
+    "fflate": "0.8.2",
     "lucide-react": "1.94.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
