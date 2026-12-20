@@ -1,8 +1,9 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { LockKeyhole, Minus, Plus, Sparkles, Square, WandSparkles, X } from 'lucide-react'
 import { graphicVersion, type Icon } from '../projects/project'
 import { svgImage } from '../svg/check'
-import { generate, type Candidate, type GenerationInput } from './generate'
+import { generate, type Candidate, type Capability, type GenerationInput } from './generate'
+import { referenceLookup } from './libraryTools'
 import { useModel } from './ModelSettings'
 import './candidates.css'
 
@@ -24,7 +25,9 @@ function Preview({ candidate, source, label }: { candidate: Candidate; source?: 
   return (
     <div className="candidate-preview">
       <div className="candidate-row">
-        <strong title={candidate.name}>{source ? '同尺寸比较' : candidate.name}</strong>
+        <strong title={candidate.references || candidate.name}>
+          {candidate.references ? '参考图 · ' + candidate.references : source ? '同尺寸比较' : candidate.name}
+        </strong>
         <div className="candidate-sizes">
           {[16, 24, 48, 72].map(n => (
             <button key={n} aria-label={n + ' px'} aria-pressed={size === n} onClick={() => setSize(n)}>{n}</button>
@@ -53,19 +56,22 @@ interface CandidateProps {
 }
 
 export function CandidatePanel({ icons, original, switchGroup, visibility, onHide, onClear, onAdopt, onReplace, onReturn }: CandidateProps) {
-  const { connection, key, signal, dialog: settings, grant, changeGrant, grantError } = useModel()
+  const { connection, key, signal, dialog: settings, access, changeGrant, grantNotice, record } = useModel()
   const clearTitle = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const task = useRef<AbortController | null>(null)
-  useEffect(() => () => task.current?.abort(), [])
-  useEffect(() => {
+  const library = useRef<ReturnType<typeof referenceLookup> | null>(null)
+  useLayoutEffect(() => () => task.current?.abort(), [])
+  useLayoutEffect(() => {
     if (visibility === 'inactive') task.current?.abort()
-  }, [visibility])
+    else if (library.current && !library.current.update(icons)) task.current?.abort('changed')
+  }, [visibility, icons])
   const [prompt, setPrompt] = useState('')
   const [editing, setEditing] = useState<Candidate>()
   const target = original && icons.find(icon => icon.id === original.id)
   const textarea = useRef<HTMLTextAreaElement>(null)
-  const [useTools, setUseTools] = useState(true)
+  const [capability, setCapability] = useState<Capability>('tools')
+  const canRead = !!access && capability !== 'text'
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
   const [rounds, setRounds] = useState<Round[]>([])
@@ -120,10 +126,16 @@ export function CandidatePanel({ icons, original, switchGroup, visibility, onHid
     setErrors([])
     const controller = new AbortController()
     task.current = controller
-    const request = AbortSignal.any([signal, controller.signal])
+    const request = AbortSignal.any([signal, controller.signal, ...(canRead ? [access.signal] : [])])
+    function verify() {
+      request.throwIfAborted()
+      if (canRead) access.verify()
+    }
     const timer = setTimeout(() => controller.abort('timeout'), 120_000)
     function report(message: string) {
-      const reason = signal.aborted ? '模型连接或密钥已更改，' : ''
+      const reason = signal.aborted ? '模型连接或密钥已更改，'
+        : request.reason === 'revoked' ? '查库授权已撤回，'
+        : request.reason === 'changed' ? '参考图已发生变化，' : ''
       setErrors(previous => [...previous, reason + message])
     }
     // 第一枚通过检查后再切换到新一轮。后续交稿不打断正在查看的候选。
@@ -141,8 +153,10 @@ export function CandidatePanel({ icons, original, switchGroup, visibility, onHid
       first = false
     }
     try {
+      if (canRead) library.current = referenceLookup(icons, key.trim(), capability === 'tools', verify)
       await generate({
-        ...input, connection, useTools, key: key.trim(), signal: request, report, deliver,
+        ...input, connection, capability, lookup: library.current?.lookup, key: key.trim(),
+        signal: request, verify, record, report, deliver,
       })
     } catch {
       if (request.reason === 'timeout') report('本机处理超时，后续请求未发送。请减少本次生成数量后重试。')
@@ -150,6 +164,7 @@ export function CandidatePanel({ icons, original, switchGroup, visibility, onHid
       else report('无法处理候选，请调整需求后重试。')
     } finally {
       task.current = null
+      library.current = null
       clearTimeout(timer)
       setBusy(false)
     }
@@ -238,10 +253,11 @@ export function CandidatePanel({ icons, original, switchGroup, visibility, onHid
         <textarea ref={textarea} aria-label="图标需求" placeholder={editing ? '描述要怎样修改这枚候选' : original ? '例如给屋顶加一根烟囱' : '描述图标，例如画一枚带烟囱的小屋'} value={prompt}
           rows={2} onChange={event => setPrompt(event.target.value)} />
         <div className="candidate-row">
-          <LockKeyhole size={13} aria-hidden /><span>{grant && useTools ? '允许查库' : '仅本次任务'}</span>
-          <select aria-label="模型能力" value={useTools ? 'tools' : 'text'} disabled={busy}
-            onChange={event => setUseTools(event.target.value === 'tools')}>
+          <LockKeyhole size={13} aria-hidden /><span>{canRead ? '允许查库' : '仅本次任务'}</span>
+          <select aria-label="模型能力" value={capability} disabled={busy}
+            onChange={event => setCapability(event.target.value as Capability)}>
             <option value="tools">工具与图片</option>
+            <option value="source">工具与文本</option>
             <option value="text">仅文本</option>
           </select>
           {busy ? (
@@ -258,19 +274,26 @@ export function CandidatePanel({ icons, original, switchGroup, visibility, onHid
       </div>
       <div className="candidate-recipient">
         {connection && <p>接收方　<bdi>{connection.model}</bdi> · <bdi>{connection.endpoint}</bdi></p>}
-        {connection?.model && (
-          <button className="candidate-plain" disabled={!grant && busy} onClick={() => changeGrant(!grant)}>
-            {grant ? '撤回查库授权' : '允许按需查阅当前项目图标库'}
-          </button>
-        )}
-        {grantError && <p role="alert">{grantError}</p>}
+        <div className="candidate-row candidate-permission">
+          {connection?.model && (
+            <button className="candidate-plain" disabled={!access && busy} onClick={() => changeGrant(!access)}
+              title={access ? '立即停止查库。已发送的资料无法收回。' : '可按需查看全库名称、图片和 SVG 源码。授权本身不会发送图标。'}>
+              {access ? '撤回查库授权' : '允许按需查阅当前项目图标库'}
+            </button>
+          )}
+          <button className="candidate-plain" onClick={() => settings.current?.showModal()}>发送记录</button>
+        </div>
+        {grantNotice && <p role="status">{grantNotice}</p>}
         {!ready ? (
           <div className="candidate-row">
             <span>{connection?.model ? '请填写本页密钥。' : '请先连接模型。'}</span>
             <button className="candidate-plain" onClick={() => settings.current?.showModal()}>配置连接</button>
           </div>
         ) : (
-          <p>{useTools ? '模型可按需试画，可能产生多次调用费用。' : '不使用工具或图片，仅请求文本交稿。'}</p>
+          <p>{capability === 'text' ? '不使用工具或图片，无法自主查库，仍可生成和修改指定 SVG。'
+            : capability === 'source' ? '不发送图片。可按授权查名称和库内 SVG，可能产生多次调用费用。'
+            : canRead ? '可查看全库名称、图片和源码，可能产生多次调用费用。'
+            : '模型可按需试画，可能产生多次调用费用。'}</p>
         )}
       </div>
       {round && (

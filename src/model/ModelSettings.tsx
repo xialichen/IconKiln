@@ -16,7 +16,21 @@ function savedConnection() {
   return { address: '', model: '' }
 }
 
+interface SendRecord extends Connection {
+  summary: string
+  result?: string
+}
+
 function useSettings(projectId: string) {
+  const [records, setRecords] = useState<SendRecord[]>([])
+  function record(connection: Connection, summary: string) {
+    const entry = { ...connection, summary }
+    setRecords(previous => [entry, ...previous])
+    return (result: string) => {
+      setRecords(previous => previous.map(item => item === entry ? { ...entry, result } : item))
+    }
+  }
+
   const dialog = useRef<HTMLDialogElement>(null)
   const [{ address, model }, setFields] = useState(savedConnection)
   const [notice, setNotice] = useState('')
@@ -25,18 +39,46 @@ function useSettings(projectId: string) {
   const target = parseConnection(address.trim(), model.trim(), key.trim())
   const connection = typeof target === 'string' ? null : target
   const scope = connection?.model ? grantKey(projectId, connection) : ''
-  const [grantError, setGrantError] = useState('')
+  const [grantNotice, setGrantNotice] = useState('')
   const [, refresh] = useState(0)
   const grant = scope && readGrant(scope)
+  const access = useMemo(() => {
+    if (!grant) return null
+    const controller = new AbortController()
+    return {
+      signal: controller.signal,
+      revoke: () => controller.abort('revoked'),
+      verify() {
+        // storage 通知可能稍后才到。撤回后立即再次授权也会产生不同代次。
+        if (readGrant(scope) !== grant) controller.abort('revoked')
+        controller.signal.throwIfAborted()
+      },
+    }
+  }, [scope, grant])
+
+  useLayoutEffect(() => {
+    function sync(event: StorageEvent) {
+      if (event.key && event.key !== scope) return
+      if (grant && readGrant(scope) !== grant) access?.revoke()
+      setGrantNotice('')
+      refresh(previous => previous + 1)
+    }
+    window.addEventListener('storage', sync)
+    return () => {
+      window.removeEventListener('storage', sync)
+      access?.revoke()
+    }
+  }, [scope, grant, access])
 
   function changeGrant(allow: boolean) {
     if (!scope) return
+    if (!allow) access?.revoke()
     try {
       if (allow) localStorage.setItem(scope, crypto.randomUUID())
       else localStorage.removeItem(scope)
-      setGrantError('')
+      setGrantNotice(allow ? '' : '查库授权已撤回。已发送的资料无法收回。')
     } catch {
-      setGrantError('无法更改查库授权，请检查本机存储权限。')
+      setGrantNotice('无法更改查库授权，请检查本机存储权限。')
     }
     refresh(previous => previous + 1)
   }
@@ -62,6 +104,7 @@ function useSettings(projectId: string) {
     const unsafeModel = containsKey(nextModel, key.trim())
     setFields({ address: unsafeAddress ? '' : nextAddress, model: unsafeModel ? '' : nextModel })
     if (nextAddress !== address) setKey('')
+    setGrantNotice('')
     setNotice(unsafeAddress || unsafeModel ? '已移除包含密钥的地址或模型名。' : '')
   }
 
@@ -82,7 +125,7 @@ function useSettings(projectId: string) {
 
   return {
     dialog, address, model, editConnection, changeKey, save, notice, target, connection,
-    key, signal: session.signal, grant, changeGrant, grantError,
+    key, signal: session.signal, access, changeGrant, grantNotice, records, record,
   }
 }
 
@@ -100,10 +143,9 @@ export function useModel() {
 }
 
 export function ModelSettings() {
-  const { dialog, address, model, editConnection, changeKey, save, notice, target, connection, key, signal } = useModel()
+  const { dialog, address, model, editConnection, changeKey, save, notice, target, connection, key, signal, records, record } = useModel()
   const active = useRef<AbortController | null>(null)
-  const [records, setRecords] = useState<(Connection & { result?: string })[]>([])
-  const pending = records.length > 0 && !records[0].result
+  const [pending, setPending] = useState(false)
 
   async function testConnection() {
     if (!connection?.model || !key.trim() || pending) return
@@ -111,7 +153,8 @@ export function ModelSettings() {
     active.current = controller
     const request = AbortSignal.any([signal, controller.signal])
     const timer = window.setTimeout(() => controller.abort('timeout'), 20_000)
-    setRecords(previous => [connection, ...previous])
+    setPending(true)
+    const finish = record(connection, '独立样本')
     let result: string
     try {
       const sample = [{ role: 'user', content: '请只回复 OK。' }]
@@ -130,7 +173,8 @@ export function ModelSettings() {
       active.current = null
       window.clearTimeout(timer)
     }
-    setRecords(previous => previous.map(entry => entry === connection ? { ...connection, result } : entry))
+    setPending(false)
+    finish(result)
   }
 
   return (
@@ -175,15 +219,15 @@ export function ModelSettings() {
           {pending && <button onClick={() => active.current?.abort()}>停止测试</button>}
           <button disabled={!connection?.model} onClick={save}>保存连接</button>
         </div>
-        <p role="status">{notice || '仅将服务地址和模型名保存到本机。'}</p>
+        <p role="status">{notice || '本机保存服务地址和模型名，查库授权按项目和连接单独保存。'}</p>
         <section className="model-log" aria-label="本页发送记录" aria-live="polite">
           <h3><History size={16} aria-hidden="true" />本页发送记录</h3>
           {records.length === 0 ? <p>本页还没有发送请求。</p> : (
             <ol>
-              {records.map(({ endpoint, model, result }, index) => (
+              {records.map(({ endpoint, model, summary, result }, index) => (
                 <li key={records.length - index}>
-                  <strong className={result === '连接成功' ? 'model-ok' : ''}>{result ?? '正在测试…'}</strong>
-                  <p>独立样本 · <bdi>{model}</bdi> · <bdi>{endpoint}</bdi></p>
+                  <strong className={result === '连接成功' ? 'model-ok' : ''}>{result ?? (summary === '独立样本' ? '正在测试…' : '已发起，等待回复…')}</strong>
+                  <p>{summary} · <bdi>{model}</bdi> · <bdi>{endpoint}</bdi></p>
                 </li>
               ))}
             </ol>
