@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
+import { clearProjectGrants } from '../model/grants'
 import { colorOf, createProject, projectColors, projectUrl, type Project } from './project'
 import { ProjectConflict, saveProject } from './save'
 import { deleteProject, withProjects } from './storage'
@@ -44,6 +45,7 @@ export function ProjectDialog({ action, onClose, onSave, onDelete }: Props) {
       }
       if (deleting) {
         if (!await deleteProject(action.project)) throw new ProjectConflict()
+        clearProjectGrants(action.project.id)
         onDelete(action.project)
       } else {
         onSave(await saveProject({ ...action.project, name: name.trim(), color: color.id }))

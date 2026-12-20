@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, History, SlidersHorizontal, X } from 'lucide-react'
 import { chatCompletion, containsKey, openAIKeyPolicy, parseConnection, type Connection } from './chat'
+import { grantKey, readGrant } from './grants'
 import './model.css'
 
 const preferenceKey = 'iconkiln.model'
@@ -15,7 +16,7 @@ function savedConnection() {
   return { address: '', model: '' }
 }
 
-function useSettings() {
+function useSettings(projectId: string) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [{ address, model }, setFields] = useState(savedConnection)
   const [notice, setNotice] = useState('')
@@ -23,6 +24,22 @@ function useSettings() {
   const session = useMemo(() => new AbortController(), [address, model, key])
   const target = parseConnection(address.trim(), model.trim(), key.trim())
   const connection = typeof target === 'string' ? null : target
+  const scope = connection?.model ? grantKey(projectId, connection) : ''
+  const [grantError, setGrantError] = useState('')
+  const [, refresh] = useState(0)
+  const grant = scope && readGrant(scope)
+
+  function changeGrant(allow: boolean) {
+    if (!scope) return
+    try {
+      if (allow) localStorage.setItem(scope, crypto.randomUUID())
+      else localStorage.removeItem(scope)
+      setGrantError('')
+    } catch {
+      setGrantError('无法更改查库授权，请检查本机存储权限。')
+    }
+    refresh(previous => previous + 1)
+  }
 
   useLayoutEffect(() => {
     const leave = () => {
@@ -65,14 +82,14 @@ function useSettings() {
 
   return {
     dialog, address, model, editConnection, changeKey, save, notice, target, connection,
-    key, signal: session.signal,
+    key, signal: session.signal, grant, changeGrant, grantError,
   }
 }
 
 const Settings = createContext<ReturnType<typeof useSettings> | null>(null)
 
-export function ModelSession({ children }: { children: ReactNode }) {
-  const value = useSettings()
+export function ModelSession({ children, projectId }: { children: ReactNode; projectId: string }) {
+  const value = useSettings(projectId)
   return <Settings.Provider value={value}>{children}</Settings.Provider>
 }
 

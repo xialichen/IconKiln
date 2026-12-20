@@ -64,5 +64,5 @@ export function App() {
       </footer>
     </div>
   )
-  return view?.page === 'workbench' ? <ModelSession key={view.project.id}>{content}</ModelSession> : content
+  return view?.page === 'workbench' ? <ModelSession key={view.project.id} projectId={view.project.id}>{content}</ModelSession> : content
 }

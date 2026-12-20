@@ -49,7 +49,7 @@ interface CandidateProps {
 }
 
 export function CandidatePanel({ icons, open, onHide, onClear, onAdopt }: CandidateProps) {
-  const { connection, key, signal, dialog: settings } = useModel()
+  const { connection, key, signal, dialog: settings, grant, changeGrant, grantError } = useModel()
   const dialog = useRef<HTMLDialogElement>(null)
   const task = useRef<AbortController | null>(null)
   useEffect(() => () => task.current?.abort(), [])
@@ -210,7 +210,7 @@ export function CandidatePanel({ icons, open, onHide, onClear, onAdopt }: Candid
         <textarea ref={textarea} aria-label="图标需求" placeholder={editing ? '描述要怎样修改这枚候选' : '描述图标，例如画一枚带烟囱的小屋'} value={prompt}
           rows={2} onChange={event => setPrompt(event.target.value)} />
         <div className="candidate-row">
-          <LockKeyhole size={13} aria-hidden /><span>仅本次任务</span>
+          <LockKeyhole size={13} aria-hidden /><span>{grant && useTools ? '允许查库' : '仅本次任务'}</span>
           <select aria-label="模型能力" value={useTools ? 'tools' : 'text'} disabled={busy}
             onChange={event => setUseTools(event.target.value === 'tools')}>
             <option value="tools">工具与图片</option>
@@ -230,6 +230,12 @@ export function CandidatePanel({ icons, open, onHide, onClear, onAdopt }: Candid
       </div>
       <div className="candidate-recipient">
         {connection && <p>接收方　<bdi>{connection.model}</bdi> · <bdi>{connection.endpoint}</bdi></p>}
+        {connection?.model && (
+          <button className="candidate-plain" disabled={!grant && busy} onClick={() => changeGrant(!grant)}>
+            {grant ? '撤回查库授权' : '允许按需查阅当前项目图标库'}
+          </button>
+        )}
+        {grantError && <p role="alert">{grantError}</p>}
         {!ready ? (
           <div className="candidate-row">
             <span>{connection?.model ? '请填写本页密钥。' : '请先连接模型。'}</span>
