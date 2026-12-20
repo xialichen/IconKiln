@@ -7,6 +7,7 @@ test('工作台可查主页面和 SVG Worker 的第三方许可、版权与对�
   await expect(link).toBeVisible()
   const [notices] = await Promise.all([page.waitForEvent('popup'), link.click()])
   const text = notices.locator('body')
+  await expect(text).toContainText('图铸 · 第三方软件许可')
   await expect(text).toContainText('Copyright')
   await expect(text).toContainText('Cole Bemis')
   for (const name of ['react', 'lucide-react', 'css-tree', 'saxen']) {

@@ -2,7 +2,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises'
 
 // 包括独立打包的 Worker，使用锁文件里的生产依赖及其随附许可。
 const { packages } = JSON.parse(await readFile('package-lock.json', 'utf8'))
-const notices = ['图铸 · 第三方软件许可\n可从下列链接下载各版本的 npm 源码包。']
+const notices = ['\uFEFF图铸 · 第三方软件许可\n可从下列链接下载各版本的 npm 源码包。']
 for (const [path, entry] of Object.entries(packages)) {
   if (!path || entry.dev) continue
   const { name, version } = JSON.parse(await readFile(`${path}/package.json`, 'utf8'))

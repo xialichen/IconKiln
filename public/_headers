@@ -6,5 +6,8 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+/THIRD-PARTY.txt
+  Content-Type: text/plain; charset=utf-8
+
 /*
   X-Content-Type-Options: nosniff
