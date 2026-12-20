@@ -1,8 +1,6 @@
 .workbench { gap: 16px }
-.library-tools { flex-wrap: wrap }
 .library-tools .generation { color: #b23f12; background: #fff6f0; border-color: #ffd6c1 }
 .library-tools .generation:hover { background: var(--accent-soft) }
-.library-tools .lib-action + .generation { margin-left: 0 }
 
 .candidate-panel[hidden] { display: none }
 .candidate-panel {

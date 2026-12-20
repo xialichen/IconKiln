@@ -12,7 +12,8 @@ export function App() {
   const [save, setSave] = useState<SaveState>('pending')
   const queue = useRef<Promise<Project> | null>(null)
   useEffect(() => {
-    const id = new URLSearchParams(location.search).get('project')
+    const id = new URLSearchParams(location.hash.slice(1)).get('project')
+      ?? new URLSearchParams(location.search).get('project')
     enter(id, project => setView({ page: 'workbench', project })).then(destination => {
       if (destination.page === 'workbench') {
         queue.current = Promise.resolve(destination.project)
@@ -57,6 +58,7 @@ export function App() {
       <footer>
         <HardDrive size={16} aria-hidden="true" />
         项目仅保存在当前浏览器。清除站点数据会丢失本机项目。
+        <a href="/THIRD-PARTY.txt" target="_blank" rel="noreferrer">第三方许可</a>
       </footer>
     </div>
   )

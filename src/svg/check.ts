@@ -31,25 +31,63 @@ async function verifyDrawing(result: CheckedSvg): Promise<CheckedSvg> {
   }
 }
 
-export async function checkSvg(input: File | string, signal?: AbortSignal): Promise<CheckedSvg> {
-  const oversized = typeof input === 'string'
-    ? input.length > limits.bytes || new TextEncoder().encode(input).length > limits.bytes
-    : input.size > limits.bytes
-  if (oversized) return { error: 'SVG 大小超过 1 MiB，请精简后重试。' }
-  if (signal?.aborted) return { error: '已取消检查。' }
-  return new Promise<CheckedSvg>(resolve => {
-    const worker = new Worker(new URL('./check.worker.ts', import.meta.url), { type: 'module' })
-    const finish = (result: CheckedSvg) => {
-      clearTimeout(timer)
-      signal?.removeEventListener('abort', cancel)
-      worker.terminate()
-      resolve(result)
+// 同批串行检查，复用解析环境。当前项出错或超时时只丢弃它的 Worker。
+export async function checkSvgs(
+  inputs: (File | string)[],
+  signal?: AbortSignal,
+  progress?: (done: number) => void,
+) {
+  let worker: Worker | undefined
+  const results: CheckedSvg[] = []
+  function stop() {
+    worker?.terminate()
+    worker = undefined
+  }
+
+  async function check(input: File | string): Promise<CheckedSvg> {
+    const oversized = typeof input === 'string'
+      ? input.length > limits.bytes || new TextEncoder().encode(input).length > limits.bytes
+      : input.size > limits.bytes
+    if (oversized) return { error: 'SVG 大小超过 1 MiB，请精简后重试。' }
+    try {
+      const result = await new Promise<CheckedSvg>(resolve => {
+        worker ??= new Worker(new URL('./check.worker.ts', import.meta.url), { type: 'module' })
+        const finish = (result: CheckedSvg) => {
+          clearTimeout(timer)
+          signal?.removeEventListener('abort', cancel)
+          resolve(result)
+        }
+        const fail = (error: string) => {
+          stop()
+          finish({ error })
+        }
+        const cancel = () => fail('已取消检查。')
+        worker.onmessage = event => finish(event.data)
+        worker.onerror = worker.onmessageerror = () => fail('无法检查 SVG，请重试。')
+        worker.postMessage(input)
+        const timer = setTimeout(() => fail('检查超时，请简化图形后重试。'), limits.milliseconds)
+        signal?.addEventListener('abort', cancel)
+      })
+      return await verifyDrawing(result)
+    } catch {
+      stop()
+      return { error: '无法检查 SVG，请重试。' }
     }
-    const cancel = () => finish({ error: '已取消检查。' })
-    const timer = setTimeout(() => finish({ error: '检查超时，请简化图形后重试。' }), limits.milliseconds)
-    signal?.addEventListener('abort', cancel)
-    worker.onmessage = event => finish(event.data)
-    worker.onerror = () => finish({ error: '无法检查 SVG，请重试。' })
-    worker.postMessage(input)
-  }).then(verifyDrawing).catch(() => ({ error: '无法检查 SVG，请重试。' }))
+  }
+
+  try {
+    for (const input of inputs) {
+      if (signal?.aborted) break
+      results.push(await check(input))
+      progress?.(results.length)
+    }
+    return results
+  } finally {
+    stop()
+  }
+}
+
+export async function checkSvg(input: File | string, signal?: AbortSignal): Promise<CheckedSvg> {
+  const [result] = await checkSvgs([input], signal)
+  return result ?? { error: '已取消检查。' }
 }
