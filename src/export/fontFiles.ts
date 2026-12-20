@@ -1,7 +1,12 @@
-import { strToU8, zipSync } from 'fflate'
-import type { Icon } from '../projects/project'
+import { strToU8 } from 'fflate'
+import { fontClass } from './fontClass'
+import type { SvgEntry } from './svgFile'
 
-export type FontIcon = Pick<Icon, 'name' | 'svg' | 'codepoint'>
+export interface FontRequest {
+  icons: SvgEntry[]
+  format: 'font' | 'both'
+  perIconClass: boolean
+}
 
 function escapeText(text: string) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -9,7 +14,7 @@ function escapeText(text: string) {
 
 const formats = { woff2: 'woff2', woff: 'woff', ttf: 'truetype', otf: 'opentype' }
 
-function stylesheet(sources: string[]) {
+function stylesheet(sources: string[], classes: SvgEntry[]) {
   return `@font-face {
   font-family: "IconKiln";
   src: ${sources.join(',\n       ')};
@@ -17,13 +22,17 @@ function stylesheet(sources: string[]) {
 .icon {
   font: normal 400 1em/1 "IconKiln";
 }
-`
+` + classes.map(({ name, codepoint }) =>
+    `.${fontClass(name)}::before { content: "\\${codepoint.toString(16).toUpperCase()}"; }\n`
+  ).join('')
 }
 
-function demo(icons: FontIcon[]) {
+function demo(icons: SvgEntry[], perIconClass: boolean) {
   const rows = icons.map(({ name, codepoint }) => {
     const hex = codepoint.toString(16).toUpperCase()
-    const usage = `<span class="icon">&#x${hex};</span>`
+    const usage = perIconClass
+      ? `<span class="icon ${fontClass(name)}"></span>`
+      : `<span class="icon">&#x${hex};</span>`
     return `<li>${usage}<strong>${escapeText(name)}</strong><span>U+${hex}</span>
       <code>${escapeText(usage)}</code></li>`
   })
@@ -46,7 +55,7 @@ function demo(icons: FontIcon[]) {
 <ul>${rows.join('\n')}</ul></html>`
 }
 
-export function fontZip(icons: FontIcon[], fonts: Record<string, Uint8Array>) {
+export function fontFiles({ icons, perIconClass }: FontRequest, fonts: Record<string, Uint8Array>) {
   const files: Record<string, Uint8Array> = {}
   const sources: string[] = []
   const failed: string[] = []
@@ -60,11 +69,7 @@ export function fontZip(icons: FontIcon[], fonts: Record<string, Uint8Array>) {
     sources.push(`url("./${path}") format("${format}")`)
   }
   if (!sources.length) throw new Error('未生成可交付的字体')
-  const zip = zipSync({
-    ...files,
-    'style.css': strToU8(stylesheet(sources)),
-    'demo.html': strToU8(demo(icons)),
-    'icons.json': strToU8(JSON.stringify({ kind: 'iconkiln.icons', version: 1, icons })),
-  })
-  return { zip, failed }
+  files['style.css'] = strToU8(stylesheet(sources, perIconClass ? icons : []))
+  files['demo.html'] = strToU8(demo(icons, perIconClass))
+  return { files, failed }
 }

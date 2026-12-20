@@ -3,22 +3,9 @@ import { ChevronDown, Download, SlidersHorizontal } from 'lucide-react'
 import { defaultExportSettings, type ExportSettings, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { ExportFont } from './ExportFont'
-import { downloadZip } from './download'
-import { planSvg, type SvgEntry } from './svgFile'
+import { downloadSvg } from './download'
+import { planSvg } from './svgFile'
 import './export.css'
-
-async function pack(entries: SvgEntry[]) {
-  const worker = new Worker(new URL('./svgZip.worker.ts', import.meta.url), { type: 'module' })
-  try {
-    return await new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
-      worker.onmessage = event => resolve(event.data)
-      worker.onerror = worker.onmessageerror = reject
-      worker.postMessage(entries)
-    })
-  } finally {
-    worker.terminate()
-  }
-}
 
 const labels = { all: '全部', selected: '当前选中', marked: '已标记', unmarked: '未标记' }
 const scopes = Object.keys(labels) as ExportSettings['scope'][]
@@ -49,7 +36,7 @@ export function ExportSvg({ project, selected, onEdit }: {
     setFailed(false)
     setPacking(entries.length)
     try {
-      downloadZip(await pack(entries))
+      await downloadSvg(entries, 'svg')
     } catch {
       setFailed(true)
     } finally {
@@ -72,7 +59,8 @@ export function ExportSvg({ project, selected, onEdit }: {
           <Download size={17} aria-hidden />{packing ? '正在打包 ' + packing + ' 枚…' : '导出 SVG ZIP'}
         </button>
       </div>
-      <ExportFont icons={icons} />
+      <ExportFont icons={entries} svgConflict={conflicts.length > 0} perIconClass={settings.perIconClass ?? false}
+        onClassChange={onEdit && (perIconClass => change({ perIconClass }))} />
       {open && project.icons.length > 0 && (
         <section className="export-panel" aria-label="导出设置">
           <div>

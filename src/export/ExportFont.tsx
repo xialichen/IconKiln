@@ -1,17 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
-import { Type } from 'lucide-react'
-import type { Icon } from '../projects/project'
-import { downloadZip } from './download'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, Package, Type } from 'lucide-react'
+import type { FontRequest } from './fontFiles'
+import { downloadSvg, downloadZip } from './download'
+import { classConflicts, fontClass } from './fontClass'
 
-type Phase = 'idle' | 'preparing' | 'ready' | 'failed' | 'packing' | 'error'
+type Phase = 'idle' | 'preparing' | 'ready' | 'packing' | 'error'
 type FontResult = 'ready' | 'failed' | { zip: Uint8Array<ArrayBuffer>; failed: string[] }
+const formats = ['TTF', 'OTF', 'WOFF', 'WOFF2']
 
-export function ExportFont({ icons }: { icons: Icon[] }) {
+export function ExportFont({ icons, perIconClass, svgConflict, onClassChange }: Omit<FontRequest, 'format'> & {
+  svgConflict: boolean
+  onClassChange?: (enabled: boolean) => void
+}) {
   const [open, setOpen] = useState(false)
   const [phase, setPhase] = useState<Phase>('idle')
-  const [failed, setFailed] = useState<string[]>([])
+  const [warning, setWarning] = useState('')
+  const [missing, setMissing] = useState<string[]>([])
   const worker = useRef<Worker | null>(null)
   const timer = useRef<number>(0)
+  const conflicts = useMemo(() => open && perIconClass ? classConflicts(icons) : [], [icons, open, perIconClass])
+  const blocked = !icons.length || conflicts.length > 0
 
   function stop() {
     clearTimeout(timer.current)
@@ -21,13 +29,24 @@ export function ExportFont({ icons }: { icons: Icon[] }) {
 
   useEffect(() => stop, [])
 
-  function run(task: 'prepare' | 'pack') {
+  function run(task: 'prepare' | FontRequest['format']) {
     if (task === 'prepare') stop()
-    setFailed([])
+    setWarning('')
     setPhase(task === 'prepare' ? 'preparing' : 'packing')
-    function fail() {
+    async function fail() {
       stop()
-      setPhase(task === 'prepare' ? 'failed' : 'error')
+      if (task === 'prepare') setWarning('字体工具准备失败，请检查网络后重试。仍可下载 SVG。')
+      else if (task === 'font') setWarning('全部字体生成失败，请检查图形或调整导出范围后重试。仍可下载 SVG。')
+      else {
+        // 使用点击下载时的范围和文件名，即使等待字体期间已编辑项目。
+        try {
+          await downloadSvg(icons, 'both')
+          setWarning('全部字体生成失败，已打包 SVG 和随包 JSON。请检查图形或调整导出范围后重试。')
+        } catch {
+          setWarning('全部字体生成失败，SVG 也未能打包。请调整导出范围后重试。')
+        }
+      }
+      setPhase('error')
     }
     try {
       const instance = worker.current ??= new Worker(new URL('./font.worker.ts', import.meta.url), { type: 'module' })
@@ -35,14 +54,18 @@ export function ExportFont({ icons }: { icons: Icon[] }) {
       instance.onmessage = (event: MessageEvent<FontResult>) => {
         clearTimeout(timer.current)
         if (event.data === 'failed') return fail()
+        setMissing(event.data === 'ready' ? [] : event.data.failed)
         if (event.data !== 'ready') {
           downloadZip(event.data.zip)
-          setFailed(event.data.failed)
+          if (event.data.failed.length) {
+            const files = task === 'both' ? 'SVG、其余字体和随包 JSON' : '其余字体和随包 JSON'
+            setWarning(`${event.data.failed.join('、')} 生成失败，已打包${files}。`)
+          }
         }
         setPhase('ready')
       }
       instance.onerror = instance.onmessageerror = fail
-      if (task === 'pack') instance.postMessage(icons.map(({ name, codepoint, svg }) => ({ name, codepoint, svg })))
+      if (task !== 'prepare') instance.postMessage({ icons, perIconClass, format: task } satisfies FontRequest)
     } catch {
       fail()
     }
@@ -50,28 +73,47 @@ export function ExportFont({ icons }: { icons: Icon[] }) {
 
   return (
     <>
-      <button className="lib-action" aria-expanded={open} disabled={!icons.length && !open}
+      <button className="lib-action export-toggle" title="下载字体或 SVG 与字体组合包"
+        aria-expanded={open} disabled={!icons.length && !open}
         onClick={() => {
           setOpen(!open)
           if (phase === 'idle') run('prepare')
         }}>
-        <Type size={17} aria-hidden />图标字体
+        <Type size={17} aria-hidden />图标字体<ChevronDown size={15} aria-hidden />
       </button>
       {open && (
         <div className="font-tools" aria-live="polite">
+          <div className="font-settings">
+            <label>
+              <input type="checkbox" checked={perIconClass} disabled={!onClassChange}
+                onChange={event => onClassChange?.(event.target.checked)} />
+              为每枚图标生成 CSS 类
+            </label>
+            {icons.length > 0 && (perIconClass
+              ? <code>.{fontClass(icons[0].name)}</code>
+              : <span>默认使用通用类 .icon 和字符</span>)}
+          </div>
+          {conflicts.length > 0 && (
+            <p role="alert" className="export-warning">
+              CSS 类名冲突，请改名、调整导出范围或关闭逐图标类。{conflicts.join('。')}
+            </p>
+          )}
           {phase === 'preparing' && <span>正在准备字体工具，可继续管理图标或下载 SVG。</span>}
-          {(phase === 'failed' || phase === 'error') && <>
-            <span role="alert">{phase === 'failed' ? '字体工具准备失败，请检查网络后重试。' : '全部字体生成失败，请检查图形或调整导出范围后重试。'}仍可下载 SVG。</span>
-            <button className="lib-action" onClick={() => run('prepare')}>重试准备</button>
-          </>}
+          {warning && (
+            <div className="font-retry">
+              <span role="alert">{warning}</span>
+              <button className="lib-action" onClick={() => run('prepare')}>重试准备</button>
+            </div>
+          )}
           {phase === 'packing' && <span>正在生成字体并打包…</span>}
           {phase === 'ready' && <>
-            {failed.length > 0 && <>
-              <span role="alert">{failed.join('、')} 生成失败，已打包其余可用文件。</span>
-              <button className="lib-action" onClick={() => run('prepare')}>重试准备</button>
-            </>}
-            <span>{icons.length} 枚图标 · TTF、OTF、WOFF、WOFF2、样式和本机示例页</span>
-            <button className="lib-action" onClick={() => run('pack')} disabled={!icons.length}>下载字体 ZIP</button>
+            <span>{icons.length} 枚图标 · {formats.filter(ext => !missing.includes(ext)).join('、')}、样式和本机示例页</span>
+            <div className="export-actions">
+              <button className="lib-action" onClick={() => run('font')} disabled={blocked}>下载字体 ZIP</button>
+              <button className="lib-action" onClick={() => run('both')} disabled={blocked || svgConflict}>
+                <Package size={16} aria-hidden />下载组合包（SVG + 字体）
+              </button>
+            </div>
           </>}
         </div>
       )}

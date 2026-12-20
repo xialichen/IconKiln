@@ -1,5 +1,6 @@
 import CanvasKitInit from 'canvaskit-wasm'
-import { fontZip, type FontIcon } from './fontFiles'
+import { archive } from './archive'
+import { fontFiles, type FontRequest } from './fontFiles'
 import { outline } from './outline'
 import script from './font.py?raw'
 
@@ -16,14 +17,15 @@ async function prepare() {
 }
 
 prepare().then(({ py, sk }) => {
-  self.onmessage = ({ data: icons }: MessageEvent<FontIcon[]>) => {
+  self.onmessage = ({ data }: MessageEvent<FontRequest>) => {
     try {
-      const rows = icons.map(({ codepoint, svg }) => ({ codepoint, ...outline(sk, svg) }))
+      const rows = data.icons.map(({ codepoint, svg }) => ({ codepoint, ...outline(sk, svg) }))
       py.globals.set('icon_data', JSON.stringify(rows))
       const fonts = py.runPython(script)
       try {
-        const result = fontZip(icons, fonts.toJs())
-        self.postMessage(result, { transfer: [result.zip.buffer] })
+        const { files, failed } = fontFiles(data, fonts.toJs())
+        const zip = archive(data.icons, data.format, files)
+        self.postMessage({ zip, failed }, { transfer: [zip.buffer] })
       } finally {
         fonts.destroy()
       }
