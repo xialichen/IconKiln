@@ -4,6 +4,10 @@
   gap: 8px;
 }
 .project-tools { margin-bottom: 24px; flex-wrap: wrap }
+.restore-message { margin: -10px 0 18px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere }
+.projects[data-dropping] .restore-message { background: var(--accent-soft); outline: 2px dashed var(--accent) }
+.projects .icon-button { white-space: nowrap }
+.projects th:first-child { width: 30% }
 .projects button, .projects select {
   border: 1px solid var(--line);
   background: white;
