@@ -49,9 +49,9 @@ svg { flex: none }
 }
 .back:hover { background: #f5f5f4; color: var(--ink) }
 .separator { color: #aaa9a7 }
+.project-dot { width: 10px; height: 10px; border-radius: 50%; flex: none }
 .project-name {
   font-size: 15px;
-  padding-left: 6px;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -118,7 +118,7 @@ footer {
   margin: 0 auto;
   padding: clamp(28px, 6vh, 72px) var(--gutter);
 }
-.projects h1 { margin-bottom: 24px; font-size: 26px }
+.projects h1 { margin-right: auto; font-size: 26px }
 .projects table {
   width: 100%;
   border-spacing: 0;
@@ -129,7 +129,7 @@ footer {
 }
 .projects th, .projects td { padding: 18px 24px }
 .projects th { background: #fbfbfa; font-size: 13px; font-weight: 500; padding-block: 14px }
-.projects th:first-child { width: 48% }
+.projects th:first-child { width: 40% }
 .projects td { border-top: 1px solid var(--line) }
 .projects a {
   font-size: 15px;
@@ -138,7 +138,6 @@ footer {
   gap: 12px;
   overflow-wrap: anywhere;
 }
-.projects a svg { color: var(--accent); fill: var(--accent-soft) }
 .projects a:hover { color: var(--accent) }
 .projects tbody tr:hover { background: #fffcf9 }
 
