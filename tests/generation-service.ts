@@ -11,6 +11,7 @@ export function deliver(...candidates: { name: string; svg: string }[]) {
 export interface Service {
   address: string
   cancelled: number
+  preflights: (string | undefined)[]
   requests: { url?: string; authenticated: boolean; body: string }[]
   replies: (object | 'no-cors')[]
 }
@@ -18,16 +19,21 @@ export interface Service {
 export const test = base.extend<{ service: Service }>({
   service: async ({}, use) => {
     const requests: Service['requests'] = []
+    const preflights: Service['preflights'] = []
     const replies: Service['replies'] = []
     let cancelled = 0
     const server = createServer(async (req, res) => {
       res.setHeader('Access-Control-Allow-Origin', '*')
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type')
-      if (req.method === 'OPTIONS') return res.writeHead(204).end()
+      if (req.method === 'OPTIONS') {
+        preflights.push(req.url)
+        return res.writeHead(req.url?.includes('/preflight/') ? 403 : 204).end()
+      }
       let body = ''
       for await (const chunk of req) body += chunk
       requests.push({ url: req.url, authenticated: req.headers.authorization === 'Bearer ' + key, body })
       res.on('close', () => { if (!res.writableEnded) cancelled++ })
+      if (req.url?.includes('/redirect/')) return res.writeHead(307, { Location: '/other' }).end()
       const reply = replies.shift()
       if (!reply) return res.writeHead(401).end()
       if (reply === 'no-cors') {
@@ -39,7 +45,7 @@ export const test = base.extend<{ service: Service }>({
     })
     const address = await listenForModelRequests(server)
     try {
-      await use({ address, requests, replies, get cancelled() { return cancelled } })
+      await use({ address, requests, replies, preflights, get cancelled() { return cancelled } })
     } finally {
       server.close()
       server.closeAllConnections()
