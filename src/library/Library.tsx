@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Copy, Flag, LayoutGrid, Pencil, Replace, Trash2, Upload, X } from 'lucide-react'
 import { ExportSvg } from '../export/ExportSvg'
 import type { Icon, Project } from '../projects/project'
@@ -106,12 +106,24 @@ function CopySvg({ svg }: { svg: string }) {
   )
 }
 
-export function Library({ project, onEdit }: { project: Project; onEdit?: (next: Project) => void }) {
+interface LibraryProps {
+  project: Project
+  onEdit?: (next: Project) => void
+  currentId?: string
+  setCurrentId: (id?: string) => void
+  selected: Set<string>
+  setSelected: (ids: Set<string>) => void
+  generation: ReactNode
+}
+
+export function Library({ project, onEdit, currentId, setCurrentId, selected, setSelected, generation }: LibraryProps) {
   const [dialog, setDialog] = useState<'import' | 'replace' | 'delete' | File[]>()
   const drop = useFileDrop(files => { if (onEdit && !dialog) setDialog(files) })
   const [report, setReport] = useState<ImportItem[]>()
-  const [currentId, setCurrentId] = useState<string>()
-  const [selected, setSelected] = useState(new Set<string>())
+  const currentButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    currentButton.current?.scrollIntoView({ block: 'nearest' })
+  }, [currentId])
   const current = project.icons.find(icon => icon.id === currentId)
   const importButton = (
     <button className="lib-action primary" disabled={!onEdit} onClick={() => setDialog('import')}>
@@ -165,6 +177,7 @@ export function Library({ project, onEdit }: { project: Project; onEdit?: (next:
         <span className="count">{project.icons.length} 枚图标</span>
         <HistoryControls project={project} onEdit={onEdit} />
         {project.icons.length > 0 && importButton}
+        {generation}
         <ExportSvg project={project} selected={selected} onEdit={onEdit} />
       </div>
       {report && <ImportReport plan={report} onDismiss={() => setReport(undefined)} />}
@@ -180,6 +193,7 @@ export function Library({ project, onEdit }: { project: Project; onEdit?: (next:
           {project.icons.map(icon => (
             <div className="icon-tile" key={icon.id}>
               <button className="icon-view" aria-pressed={current === icon} aria-label={'查看 ' + icon.name}
+                ref={current === icon ? currentButton : undefined}
                 onClick={() => setCurrentId(icon.id)} title={icon.name}>
                 <img src={svgImage(icon.svg)} alt="" width={36} height={36} />
                 <span>{icon.name}</span>

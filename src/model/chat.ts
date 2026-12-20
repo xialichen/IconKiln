@@ -44,15 +44,28 @@ function serviceError(status: number) {
   return '请核对接口和模型，或稍后手动重试。'
 }
 
-type Completion = { error: string } | { message: { role: 'assistant'; content: string } }
+export interface ToolCall {
+  id: string
+  type: 'function'
+  function: { name: string; arguments: string }
+}
+
+interface AssistantMessage {
+  role: 'assistant'
+  content: string
+  tool_calls?: ToolCall[]
+}
+
+type Completion = { error: string } | { message: AssistantMessage }
 
 export async function chatCompletion(
   { endpoint, model }: Connection, key: string, messages: unknown[], signal: AbortSignal, maxBytes: number,
+  tools?: unknown[],
 ): Promise<Completion> {
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model, messages }),
+    body: JSON.stringify({ model, messages, tools }),
     credentials: 'omit',
     redirect: 'error',
     referrerPolicy: 'no-referrer',
@@ -88,9 +101,23 @@ export async function chatCompletion(
   } catch {
     return invalid
   }
-  if (message?.refusal) return { error: '模型拒绝了测试请求，请检查模型限制。' }
-  if (message?.role !== 'assistant' || typeof message.content !== 'string' || !message.content.trim()) {
-    return invalid
-  }
-  return { message }
+  if (message?.refusal) return { error: '模型拒绝了请求，请检查模型限制。' }
+  if (message?.role !== 'assistant') return invalid
+  const text = message.content ?? ''
+  if (typeof text !== 'string') return invalid
+  // 后续对话只带上协议所需字段，忽略服务附加的数据。
+  const answer: AssistantMessage = { role: 'assistant', content: text }
+  if (tools && Array.isArray(message.tool_calls) && message.tool_calls.length) {
+    answer.tool_calls = []
+    for (const call of message.tool_calls) {
+      const fn = call?.function
+      if (call?.type !== 'function' || typeof call.id !== 'string' || !call.id ||
+          typeof fn?.name !== 'string' || typeof fn.arguments !== 'string') return invalid
+      answer.tool_calls.push({
+        type: 'function', id: call.id, function: { name: fn.name, arguments: fn.arguments },
+      })
+    }
+  } else if (!text.trim()) return invalid
+  if (containsKey(JSON.stringify(answer), key)) return { error: '回复含有凭据，已停止处理。' }
+  return { message: answer }
 }

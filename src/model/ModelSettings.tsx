@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, History, SlidersHorizontal, X } from 'lucide-react'
 import { chatCompletion, containsKey, openAIKeyPolicy, parseConnection, type Connection } from './chat'
 import './model.css'
@@ -15,34 +15,31 @@ function savedConnection() {
   return { address: '', model: '' }
 }
 
-export function ModelSettings() {
+function useSettings() {
   const dialog = useRef<HTMLDialogElement>(null)
-  const active = useRef<AbortController | null>(null)
   const [{ address, model }, setFields] = useState(savedConnection)
   const [notice, setNotice] = useState('')
   const [key, setKey] = useState('')
-  const [records, setRecords] = useState<(Connection & { result?: string })[]>([])
-  const pending = records.length > 0 && !records[0].result
+  const session = useMemo(() => new AbortController(), [address, model, key])
   const target = parseConnection(address.trim(), model.trim(), key.trim())
   const connection = typeof target === 'string' ? null : target
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const leave = () => {
-      active.current?.abort()
+      session.abort()
       setKey('')
     }
     const resume = (event: PageTransitionEvent) => { if (event.persisted) leave() }
     window.addEventListener('pagehide', leave)
     window.addEventListener('pageshow', resume)
     return () => {
-      active.current?.abort()
+      session.abort()
       window.removeEventListener('pagehide', leave)
       window.removeEventListener('pageshow', resume)
     }
-  }, [])
+  }, [session])
 
   function editConnection(nextAddress: string, nextModel: string) {
-    active.current?.abort()
     // 更换地址前仍能识别误粘贴的旧密钥。不能在清除密钥后把它当作普通地址保存。
     const unsafeAddress = containsKey(nextAddress, key.trim())
     const unsafeModel = containsKey(nextModel, key.trim())
@@ -52,7 +49,6 @@ export function ModelSettings() {
   }
 
   function changeKey(value: string) {
-    active.current?.abort()
     if (!value) editConnection(address, model)
     setKey(value)
   }
@@ -67,22 +63,48 @@ export function ModelSettings() {
     }
   }
 
+  return {
+    dialog, address, model, editConnection, changeKey, save, notice, target, connection,
+    key, signal: session.signal,
+  }
+}
+
+const Settings = createContext<ReturnType<typeof useSettings> | null>(null)
+
+export function ModelSession({ children }: { children: ReactNode }) {
+  const value = useSettings()
+  return <Settings.Provider value={value}>{children}</Settings.Provider>
+}
+
+export function useModel() {
+  const settings = useContext(Settings)
+  if (!settings) throw new Error('缺少当前页面的模型连接。')
+  return settings
+}
+
+export function ModelSettings() {
+  const { dialog, address, model, editConnection, changeKey, save, notice, target, connection, key, signal } = useModel()
+  const active = useRef<AbortController | null>(null)
+  const [records, setRecords] = useState<(Connection & { result?: string })[]>([])
+  const pending = records.length > 0 && !records[0].result
+
   async function testConnection() {
     if (!connection?.model || !key.trim() || pending) return
     const controller = new AbortController()
     active.current = controller
+    const request = AbortSignal.any([signal, controller.signal])
     const timer = window.setTimeout(() => controller.abort('timeout'), 20_000)
     setRecords(previous => [connection, ...previous])
     let result: string
     try {
       const sample = [{ role: 'user', content: '请只回复 OK。' }]
-      const reply = await chatCompletion(connection, key.trim(), sample, controller.signal, 64 * 1024)
-      controller.signal.throwIfAborted()
+      const reply = await chatCompletion(connection, key.trim(), sample, request, 64 * 1024)
+      request.throwIfAborted()
       result = 'error' in reply ? reply.error : '连接成功'
     } catch {
       if (controller.signal.reason === 'timeout') {
         result = '测试超时，结果未知，未自动重试。请先核对服务端记录。'
-      } else if (controller.signal.aborted) {
+      } else if (request.aborted) {
         result = '已停止测试，结果未知。已发出的请求无法收回，服务仍可能计费。'
       } else {
         result = '无法确认请求是否送达，结果未知，未自动重试。请检查网络、跨域设置、本机权限和重定向。'

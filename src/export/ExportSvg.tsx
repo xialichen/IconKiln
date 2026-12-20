@@ -65,17 +65,19 @@ export function ExportSvg({ project, selected, onEdit }: {
 
   return (
     <>
-      {project.icons.length > 0 && (
-        <button className="lib-action export-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
-          <SlidersHorizontal size={16} aria-hidden />导出设置
-          <span>{labels[settings.scope]} {icons.length}</span>
-          <ChevronDown size={15} aria-hidden />
+      <div className="export-actions">
+        {project.icons.length > 0 && (
+          <button className="lib-action export-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
+            <SlidersHorizontal size={16} aria-hidden />导出设置
+            <span>{labels[settings.scope]} {icons.length}</span>
+            <ChevronDown size={15} aria-hidden />
+          </button>
+        )}
+        <button className="lib-action" onClick={start}
+          disabled={packing > 0 || entries.length === 0 || conflicts.length > 0}>
+          <Download size={17} aria-hidden />{packing ? '正在打包 ' + packing + ' 枚…' : '导出 SVG ZIP'}
         </button>
-      )}
-      <button className="lib-action" onClick={start}
-        disabled={packing > 0 || entries.length === 0 || conflicts.length > 0}>
-        <Download size={17} aria-hidden />{packing ? '正在打包 ' + packing + ' 枚…' : '导出 SVG ZIP'}
-      </button>
+      </div>
       {open && project.icons.length > 0 && (
         <section className="export-panel" aria-label="导出设置">
           <div>

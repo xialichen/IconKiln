@@ -6,18 +6,24 @@ export function svgImage(svg: string) {
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
 }
 
-// 只用重建后的库内 SVG 试绘。检查透明度，白色图形在白色背景上也能入库。
+// 只绘制检查后重建的 SVG。
+export async function drawSvg(svg: string, size: number) {
+  const image = new Image()
+  image.src = svgImage(svg)
+  await image.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  ctx.drawImage(image, 0, 0, size, size)
+  return ctx
+}
+
+// 检查透明度，白色图形在白色背景上也能入库。
 async function verifyDrawing(result: CheckedSvg): Promise<CheckedSvg> {
   if ('error' in result) return result
-  const image = new Image()
-  image.src = svgImage(result.svg)
   try {
-    await image.decode()
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 256
-    const ctx = canvas.getContext('2d')!
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+    const ctx = await drawSvg(result.svg, 256)
+    const pixels = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data
     for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) return result
     return { error: '图形为空白，请检查填充、透明度和画布范围。' }
   } catch {
