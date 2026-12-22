@@ -1,6 +1,6 @@
-import { useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
-import type { Project } from '../projects/project'
+import type { Icon, Project } from '../projects/project'
 import './search.css'
 
 export function searchIcons({ icons, activeMarkSetId }: Project, query: string, selected: Set<string>) {
@@ -11,6 +11,53 @@ export function searchIcons({ icons, activeMarkSetId }: Project, query: string, 
     if (term === ':marked') return icon.markSetIds.includes(activeMarkSetId)
     return icon.name.toLowerCase().includes(term)
   }))
+}
+
+interface SearchPosition {
+  query: string
+  scrollTop?: number
+}
+
+interface View extends SearchPosition {
+  target?: string
+  renamed?: Pick<Icon, 'id' | 'name'>
+  origin?: SearchPosition
+}
+
+export function useLibrarySearch(project: Project, selected: Set<string>) {
+  const [view, setView] = useState<View>({ query: '' })
+  const [dragStartSelection, setDragStartSelection] = useState<Set<string>>()
+  const matches = searchIcons(project, view.query, dragStartSelection ?? selected)
+  const grid = useRef<HTMLDivElement>(null)
+
+  function locate(id: string) {
+    if (!project.icons.some(icon => icon.id === id)) return
+    if (matches.some(icon => icon.id === id)) setView({ ...view, target: id })
+    else setView({ query: '', target: id, origin: { query: view.query, scrollTop: grid.current?.scrollTop } })
+  }
+
+  useLayoutEffect(() => {
+    if (!view.target) {
+      if (grid.current && view.scrollTop !== undefined) grid.current.scrollTop = view.scrollTop
+      return
+    }
+    const button = grid.current?.querySelector<HTMLButtonElement>('[data-located]')
+    button?.focus({ preventScroll: true })
+    button?.scrollIntoView({ block: 'center' })
+  }, [view])
+
+  function showRename({ id, name }: Icon, next: Project) {
+    if (!view.query || !matches.some(icon => icon.id === id)) return
+    if (!searchIcons(next, view.query, selected).some(icon => icon.id === id)) setView({ query: view.query, renamed: { id, name } })
+  }
+
+  const { query, target, origin, renamed } = view
+  return {
+    query, target, matches, locate, grid, showRename, renamed,
+    back: origin && { query: origin.query, restore: () => setView(origin) },
+    setQuery: (query: string) => setView({ query }),
+    onDragChange: (dragging: boolean) => setDragStartSelection(dragging ? selected : undefined),
+  }
 }
 
 export function LibrarySearch({ query, onChange }: { query: string; onChange: (query: string) => void }) {

@@ -3,13 +3,13 @@ import { Check, Copy, Download, Eye, Layers, ListChecks, Pencil, Replace, Sparkl
 import { ExportSvg, useExportScope } from '../export/ExportSvg'
 import { updateIcon, type Icon, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
-import { applyImport, type ImportItem } from './addIcon'
+import { applyImport, type ImportItem, type ImportReportItem } from './addIcon'
 import { BatchPanel } from './BatchPanel'
 import { IconGrid, SelectionToolbar } from './IconGrid'
 import { GridView, type Density } from './GridView'
 import { HistoryControls, HistoryPanel } from './HistoryControls'
 import { ImportDialog, ImportReport } from './ImportDialog'
-import { LibrarySearch, searchIcons } from './LibrarySearch'
+import { LibrarySearch, useLibrarySearch } from './LibrarySearch'
 import { SourceEditor, type SourceSession } from './SourceEditor'
 import { useFileDrop } from './useFileDrop'
 import './library.css'
@@ -126,7 +126,7 @@ interface LibraryProps {
   onEdit?: (next: Project) => void
   selected: Set<string>
   setSelected: (ids: Set<string>) => void
-  children: ReactNode
+  children: (locate: (id: string) => void) => ReactNode
   generation: ReactNode
   comparing: boolean
   onModify: (icon: Icon) => void
@@ -144,14 +144,13 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
   const exportButton = useRef<HTMLButtonElement>(null)
   const scope = useExportScope(project, selected)
   const drop = useFileDrop(files => { if (onEdit && !dialog && !sourceTarget) setLeft(files) })
-  const [report, setReport] = useState<ImportItem[]>()
+  const [report, setReport] = useState<ImportReportItem[]>()
   const [right, setRight] = useState<'history' | 'preview'>()
   const historyButton = useRef<HTMLButtonElement>(null)
   const currentButton = useRef<HTMLButtonElement>(null)
   const [renaming, setRenaming] = useState<string>()
-  const [query, setQuery] = useState('')
-  const [dragStartSelection, setDragStartSelection] = useState<Set<string>>()
-  const matches = searchIcons(project, query, dragStartSelection ?? selected)
+  const search = useLibrarySearch(project, selected)
+  const { query, setQuery, matches, locate, back, renamed } = search
   const selection = project.icons.filter(icon => selected.has(icon.id))
   const outsideResults = new Set(selection.map(icon => icon.id))
   for (const icon of matches) outsideResults.delete(icon.id)
@@ -185,8 +184,9 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
   function adopt(plan: ImportItem[]) {
     const next = applyImport(project, plan)
     if (!next) return '项目的字体码位已耗尽。可替换现有图形，或在新项目中入库。'
-    setReport(plan.length > 1 ? plan : undefined)
-    onEdit?.(next)
+    setQuery('')
+    setReport(next.report)
+    onEdit?.(next.project)
     closeImport()
   }
 
@@ -199,7 +199,9 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
 
   function update(change: Pick<Icon, 'name'> | Pick<Icon, 'svg'>) {
     if (!current) return
-    onEdit?.(updateIcon(project, current, change).project)
+    const next = updateIcon(project, current, change)
+    if ('name' in change) search.showRename(next.updated, next.project)
+    onEdit?.(next.project)
     setDialog(undefined)
   }
 
@@ -249,7 +251,10 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
         <ExportSvg project={project} scope={scope} open={left === 'export'} onEdit={onEdit}
           onClose={() => { setLeft(undefined); exportButton.current?.focus() }} />
         <div className="library-center">
-          {report && <ImportReport plan={report} onDismiss={() => setReport(undefined)} />}
+          {report && <ImportReport plan={report} icons={project.icons} onLocate={locate} onDismiss={() => setReport(undefined)} />}
+          {back && (
+            <button className="return-search" onClick={back.restore}>返回 {back.query} 的搜索结果</button>
+          )}
           {project.icons.length === 0 ? (
             <div className="empty">
               <img src="/empty.svg" alt="" width={320} height={190} />
@@ -275,7 +280,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
               </SelectionToolbar>
               <div className="icon-workspace">
                 <IconGrid icons={matches} selected={selected} onSelect={setSelected}
-                  onDragChange={dragging => setDragStartSelection(dragging ? selected : undefined)}
+                  grid={search.grid} target={search.target} onDragChange={search.onDragChange}
                   activeMarkSetId={project.activeMarkSetId} onMark={onEdit && mark}
                   comparing={comparing} currentButton={currentButton} onRename={onEdit && (icon => { setRight(undefined); setRenaming(icon.id) })} />
               </div>
@@ -322,6 +327,11 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
                     </div>
                   )}
                   <span>字体码位 <code>{codepoint(current)}</code></span>
+                  {renamed?.id === current.id && renamed.name === current.name && !matches.includes(current) && (
+                    <p className="rename-notice" role="status">
+                      已改名 · <button className="show-selection" onClick={() => locate(current.id)}>查看图标</button>
+                    </p>
+                  )}
                 </div>
                 <div className="icon-actions">
                   <CopySvg key={current.id} svg={current.svg} />
@@ -336,7 +346,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
             )}
           </section>
         )}
-        {children}
+        {children(locate)}
       </div>
       {sourceTarget && (
         <SourceEditor original={sourceTarget} session={sourceSession}

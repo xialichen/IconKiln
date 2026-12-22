@@ -4,7 +4,7 @@ import type { Icon } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { checkImport, fileName, type ImportResult } from './importSources'
 import { useFileDrop } from './useFileDrop'
-import { planImport, type ImportItem } from './addIcon'
+import { planImport, type ImportItem, type ImportReportItem } from './addIcon'
 
 interface ImportProps {
   icons: Icon[]
@@ -25,10 +25,11 @@ function action(item: ImportItem) {
   return (item.replaceIndex === undefined ? '新增 ' : '替换 ') + item.name
 }
 
-function ImportRows({ plan, pending, review }: {
+function ImportRows({ plan, pending, review, locate }: {
   plan: ImportItem[]
   pending?: Map<number, ImportItem>
   review?: (index: number) => ReactNode
+  locate?: (index: number) => ReactNode
 }) {
   return (
     <ul className="import-rows" aria-label="导入明细">
@@ -46,6 +47,7 @@ function ImportRows({ plan, pending, review }: {
               {'svg' in preview && preview.note && <small>{preview.note}</small>}
               {review?.(index)}
             </div>
+            {locate?.(index)}
           </li>
         )
       })}
@@ -53,8 +55,15 @@ function ImportRows({ plan, pending, review }: {
   )
 }
 
-export function ImportReport({ plan, onDismiss }: { plan: ImportItem[]; onDismiss: () => void }) {
+export function ImportReport({ plan, icons, onLocate, onDismiss }: {
+  plan: ImportReportItem[]
+  icons: Icon[]
+  onLocate: (id: string) => void
+  onDismiss: () => void
+}) {
   const [open, setOpen] = useState(false)
+  const names = open ? new Map(icons.map(icon => [icon.id, icon.name])) : undefined
+  const rows = open ? plan.toSorted((a, b) => Number('error' in b) - Number('error' in a)) : []
   return (
     <div className="import-report">
       <div>
@@ -64,7 +73,18 @@ export function ImportReport({ plan, onDismiss }: { plan: ImportItem[]; onDismis
         </button>
         <button aria-label="关闭导入明细" onClick={onDismiss}><X size={16} aria-hidden /></button>
       </div>
-      {open && <ImportRows plan={plan.toSorted((a, b) => Number('error' in b) - Number('error' in a))} />}
+      {open && <ImportRows plan={rows} locate={index => {
+        const { iconId } = rows[index]
+        if (!iconId) return
+        const name = names?.get(iconId)
+        if (!name) return <small>已不在图标库</small>
+        return (
+          <button aria-label={'查看图标 ' + name} title={'查看图标 ' + name} onClick={() => {
+            setOpen(false)
+            onLocate(iconId)
+          }}>查看图标</button>
+        )
+      }} />}
     </div>
   )
 }
