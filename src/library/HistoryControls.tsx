@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import type { Ref } from 'react'
 import { GitBranch, History, Redo2, Undo2, X } from 'lucide-react'
-import { historyLimit, historyOf, sameList, visit, type HistoryNode, type ProjectHistory } from '../projects/history'
+import { historyLimit, historyOf, sameList, visit, type HistoryNode } from '../projects/history'
 import type { Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import './history.css'
@@ -31,19 +31,18 @@ function describe(node: HistoryNode, nodes: HistoryNode[]) {
   return { label: action + icon.name, icon }
 }
 
-function HistoryDialog({ history, onVisit, onClose }: {
-  history: ProjectHistory
-  onVisit: (index: number) => void
+export function HistoryPanel({ project, onEdit, onClose }: {
+  project: Project
+  onEdit?: (next: Project) => void
   onClose: () => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => { dialog.current?.showModal() }, [])
-  const { current, nodes } = history
+  const { current, nodes } = historyOf(project)
   return (
-    <dialog ref={dialog} aria-label="历史记录" onCancel={onClose} className="history-dialog">
+    <dialog open id="history-panel" aria-label="历史记录" className="panel right-panel history-dialog"
+      onKeyDown={event => { if (event.key === 'Escape') onClose() }}>
       <div className="import-title">
         <h2>历史记录</h2>
-        <button aria-label="关闭" onClick={onClose}><X size={19} /></button>
+        <button autoFocus aria-label="收起历史" onClick={onClose}><X size={19} /></button>
       </div>
       <p>选择一步回到当时的图标库。回退后继续编辑会创建新分支。所有分支共保留最近 {historyLimit} 步改动。</p>
       <div className="history-list">
@@ -51,7 +50,7 @@ function HistoryDialog({ history, onVisit, onClose }: {
           const { label, icon } = describe(node, nodes)
           const fork = node.parent !== null && nodes.some(other => other !== node && other.parent === node.parent)
           return (
-            <button key={index} onClick={() => onVisit(index)} disabled={index === current}
+            <button key={index} onClick={() => { onEdit?.(visit(project, index)); onClose() }} disabled={!onEdit || index === current}
               aria-current={index === current ? 'step' : undefined}>
               <span>#{index}</span>
               {icon ? <img src={svgImage(icon.svg)} alt="" width={30} height={30} /> : <span />}
@@ -68,13 +67,18 @@ function HistoryDialog({ history, onVisit, onClose }: {
   )
 }
 
-export function HistoryControls({ project, onEdit }: { project: Project; onEdit?: (next: Project) => void }) {
-  const [open, setOpen] = useState(false)
+export function HistoryControls({ project, onEdit, open, onToggle, ref }: {
+  project: Project
+  onEdit?: (next: Project) => void
+  open: boolean
+  onToggle: () => void
+  ref: Ref<HTMLButtonElement>
+}) {
   const history = historyOf(project)
   const { parent, redo } = history.nodes[history.current]
   function goTo(index: number | null) {
     if (index !== null) onEdit?.(visit(project, index))
-    setOpen(false)
+    if (open) onToggle()
   }
   return (
     <div className="history-controls">
@@ -84,10 +88,10 @@ export function HistoryControls({ project, onEdit }: { project: Project; onEdit?
       <button aria-label="重做" title="重做" disabled={!onEdit || redo === null} onClick={() => goTo(redo)}>
         <Redo2 size={17} aria-hidden />
       </button>
-      <button aria-label="历史记录" title="历史记录" disabled={!onEdit} onClick={() => setOpen(true)}>
+      <button ref={ref} aria-label="历史记录" title="历史记录" aria-expanded={open}
+        aria-controls="history-panel" onClick={onToggle}>
         <History size={17} aria-hidden />
       </button>
-      {open && <HistoryDialog history={history} onVisit={goTo} onClose={() => setOpen(false)} />}
     </div>
   )
 }

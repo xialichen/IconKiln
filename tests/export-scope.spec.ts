@@ -1,3 +1,4 @@
+import { openExport } from './fixtures/delivery'
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
@@ -25,7 +26,7 @@ test('标记随项目和历史保存，临时选中不改标记，重开后清�
   await expect(page.getByRole('button', { name: '标记 star' })).toHaveAttribute('aria-pressed', 'false')
   await page.getByRole('button', { name: '历史记录' }).click()
   await expect(page.getByRole('dialog')).toContainText('标记 home')
-  await page.getByRole('button', { name: '关闭', exact: true }).click()
+  await page.getByRole('button', { name: '收起历史', exact: true }).click()
   await page.getByRole('button', { name: '撤销', exact: true }).click()
   await expect(mark).toHaveAttribute('aria-pressed', 'false')
   await page.getByRole('button', { name: '重做', exact: true }).click()
@@ -76,10 +77,10 @@ test('四种导出范围与随包 JSON 一致，空范围不下载，重开后�
   await expect(page.getByText('已保存到本机')).toBeVisible()
   await page.reload()
   await expect(settings).toContainText(/当前选中.*0/)
+  await openExport(page)
   await expect(zip).toBeDisabled()
   await expect(page.getByText(/当前范围没有图标/)).toBeVisible()
   await expect(page.getByRole('region', { name: '图标详情' })).toBeHidden()
-  await settings.click()
   await expect(scope('当前选中')).toBeChecked()
   await scope('已标记').check()
   await expect(zip).toBeDisabled()
@@ -92,8 +93,8 @@ test('四种导出范围与随包 JSON 一致，空范围不下载，重开后�
   await expect(page.getByText('已保存到本机')).toBeVisible()
   await page.reload()
   await expect(settings).toContainText(/已标记.*2/)
+  await openExport(page)
   await verify('reopened.zip', [0, 3])
-  await settings.click()
   await scope('当前选中').check()
   await expect(zip).toBeDisabled()
   await scope('全部').check()
@@ -102,11 +103,11 @@ test('四种导出范围与随包 JSON 一致，空范围不下载，重开后�
 
 test('大小写不同的文件默认各自交付，预览并保存文件名前后缀和码位，解压后互不覆盖', async ({ page }, info) => {
   await importSvgFiles(page, ['search', 'Search'])
+  await openExport(page)
   const warning = page.getByRole('alert')
   await expect(warning).toContainText(/大小写.*解压.*码位后缀/)
   expect(Object.keys(await download(page, 'case.zip')).sort()).toEqual(['Search.svg', 'icons.json', 'search.svg'])
   const settings = page.getByRole('button', { name: /导出设置/ })
-  await settings.click()
   await page.getByLabel('文件名前缀').fill('ui-')
   await page.getByLabel('文件名后缀').fill('-24')
   await expect(warning).toContainText('ui-search-24.svg')

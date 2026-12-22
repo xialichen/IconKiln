@@ -1,3 +1,4 @@
+import { openExport } from './fixtures/delivery'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
@@ -116,6 +117,7 @@ test('干净 Edge 恢复后按标记和码位后缀交付，重做、切分支�
   await expect(clean).not.toHaveURL(sourceUrl)
   await expect(clean.getByRole('img', { name: '蓝色' })).toBeVisible()
   await expect(clean.getByRole('button', { name: /导出设置/ })).toContainText('已标记 2')
+  await openExport(clean)
   const pending = clean.waitForEvent('download')
   await button(clean, '导出 SVG ZIP').click()
   const zip = test.info().outputPath('restored.zip')
@@ -190,6 +192,7 @@ async function reject(page: Page, data: unknown, message: RegExp) {
 test('随包 JSON 引导到工作台，高版本或缺少设置的项目备份不能恢复', async ({ page }) => {
   await page.goto('/')
   await add(page, ['home'])
+  await openExport(page)
   const pending = page.waitForEvent('download')
   await button(page, '导出 SVG ZIP').click()
   const zip = test.info().outputPath('icons.zip')
@@ -293,6 +296,7 @@ test('恢复 v2 后保留当前标记集和各步整理信息，只交付当前�
   await expect(button(clean, '标记 home')).toHaveAttribute('aria-pressed', 'false')
   await expect(button(clean, '标记 mail')).toHaveAttribute('aria-pressed', 'true')
   await expect(clean.getByRole('button', { name: /导出设置/ })).toContainText('内部后台')
+  await openExport(clean)
   const pending = clean.waitForEvent('download')
   await button(clean, '导出 SVG ZIP').click()
   const path = test.info().outputPath('admin.zip')

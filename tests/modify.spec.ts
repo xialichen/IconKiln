@@ -433,6 +433,7 @@ test('窄窗口长名称和多条错误不挤出对照与操作，仍可替换�
   await page.screenshot({ path: test.info().outputPath('compare-long.png'), fullPage: true })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(960)
   await expect(panel.getByRole('img', { name: '当前候选 chimney' })).toBeInViewport()
+  await expect(panel.getByRole('button', { name: '预览候选 chimney' })).toBeInViewport({ ratio: 1 })
   await expect(replace).toBeInViewport({ ratio: 1 })
   await expect(back).toBeInViewport({ ratio: 1 })
   await replace.click()

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium, expect, test, type Locator, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
-import { checkDelivery } from './fixtures/delivery'
+import { checkDelivery, openExport } from './fixtures/delivery'
 import { house, iconFiles, outlineStar } from './fixtures/thousand'
 
 type Icon = { id: string; name: string; svg: string; markSetIds: string[]; tags: string[]; note: string; codepoint: number }
@@ -96,6 +96,7 @@ async function add(page: Page, name: string, svg: string) {
 }
 
 async function deliver(page: Page, folder: string) {
+  await openExport(page)
   await button(page, '图标字体').click()
   const classes = page.getByLabel('为每枚图标生成 CSS 类')
   if (folder === 'first') {

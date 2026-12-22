@@ -1,3 +1,4 @@
+import { openExport } from './fixtures/delivery'
 import { isolateClipboard } from './fixtures/clipboard'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -25,6 +26,7 @@ test('选用图标字体才准备同源工具，准备期间可入库，失败�
   })
   await page.goto('/')
   await pasteSvg(page, 'house', house)
+  await openExport(page)
   await download(page, '导出 SVG ZIP', info.outputPath('before.zip'))
   expect(resources).toEqual([])
 
@@ -43,6 +45,7 @@ test('选用图标字体才准备同源工具，准备期间可入库，失败�
   } finally {
     resume()
   }
+  await openExport(page)
   await expect(page.getByText(/字体工具准备失败/)).toBeVisible({ timeout: 30_000 })
   const files = await download(page, '导出 SVG ZIP', info.outputPath('after.zip'))
   expect(Object.keys(files).sort()).toEqual(['dot.svg', 'house.svg', 'icons.json'])
@@ -138,6 +141,7 @@ test('解压后从磁盘单独加载四种字体，按原码位绘出屋顶与�
 
   let prior: Uint8Array | undefined
   for (const folder of ['first', 'reopen']) {
+    await openExport(page)
     await page.getByRole('button', { name: '图标字体', exact: true }).click()
     await expect(page.getByRole('button', { name: '下载字体 ZIP' })).toBeEnabled({ timeout: 30_000 })
     const files = await download(page, '下载字体 ZIP', info.outputPath(folder + '.zip'))
@@ -192,6 +196,7 @@ test('缺少 Brotli 时提示 WOFF2 失败，磁盘示例页只用成功文件�
   await page.goto('/')
   await pasteSvg(page, 'house', house)
   const icon = { name: 'house', codepoint: 0xf001, svg: await librarySvg(page, 'house') }
+  await openExport(page)
   await page.getByRole('button', { name: '图标字体' }).click()
   const button = page.getByRole('button', { name: '下载字体 ZIP' })
   await expect(button).toBeEnabled({ timeout: 30_000 })
@@ -224,6 +229,7 @@ test('SVG 的轮廓超出所有字体可表达的范围时不下载空包，可�
   const svg = await librarySvg(page, 'edge')
   const downloads: string[] = []
   page.on('download', file => downloads.push(file.suggestedFilename()))
+  await openExport(page)
   await page.getByRole('button', { name: '图标字体' }).click()
   const button = page.getByRole('button', { name: '下载字体 ZIP' })
   await button.click({ timeout: 30_000 })
@@ -233,7 +239,6 @@ test('SVG 的轮廓超出所有字体可表达的范围时不下载空包，可�
   expect(Object.keys(files).sort()).toEqual(['edge.svg', 'house.svg', 'icons.json'])
   expect(strFromU8(files['edge.svg'])).toBe(svg)
 
-  await page.getByRole('button', { name: /导出设置/ }).click()
   await page.getByRole('radio', { name: '已标记' }).check()
   await page.getByRole('button', { name: '重试准备' }).click()
   await expect(button).toBeEnabled({ timeout: 30_000 })
@@ -280,6 +285,7 @@ test('四种字形在变换前展开描边，保留圆环边缘、端帽和折�
     <line x1="20" y1="65" x2="80" y2="65" stroke-width="12" stroke-linecap="round"/>
     <polyline points="20,80 50,95 80,80" stroke-width="6"/>
   </svg>`)
+  await openExport(page)
   await page.getByRole('button', { name: '图标字体' }).click()
   await expect(page.getByRole('button', { name: '下载字体 ZIP' })).toBeEnabled({ timeout: 30_000 })
   const files = await download(page, '下载字体 ZIP', info.outputPath('stroke.zip'))
@@ -307,6 +313,7 @@ test('按各自填充规则保留孔洞，交叠的独立图形不会因绕向�
   await pasteSvg(page, 'corner', `<svg viewBox="0 0 100 100">
     <path fill-rule="evenodd" d="M0 0H74V26H0Z M17 5H54V18H17Z"/>
   </svg>`)
+  await openExport(page)
   await page.getByRole('button', { name: '图标字体' }).click()
   await expect(page.getByRole('button', { name: '下载字体 ZIP' })).toBeEnabled({ timeout: 30_000 })
   const files = await download(page, '下载字体 ZIP', info.outputPath('holes.zip'))
@@ -352,6 +359,7 @@ test('纯色分层用 COLR v0 和 CPAL，四种格式均按绘制顺序着色，
     <rect width="100" height="100" fill="red"/>
     <path fill="blue" fill-rule="evenodd" d="M5 5H65V55H5Z M35 25H95V75H35Z"/>
   </svg>`)
+  await openExport(page)
   await page.getByRole('button', { name: '图标字体' }).click()
   await expect(page.getByRole('button', { name: '下载字体 ZIP' })).toBeEnabled({ timeout: 30_000 })
   const files = await download(page, '下载字体 ZIP', info.outputPath('layers.zip'))
@@ -383,6 +391,7 @@ test('复用图形按引用位置和继承颜色绘制，不把定义或透明�
     <rect width="100%" height="100%" opacity="0"/>
     <rect y="90%" width="25%" height="10%"/>
   </svg>`)
+  await openExport(page)
   await page.getByRole('button', { name: '图标字体' }).click()
   await expect(page.getByRole('button', { name: '下载字体 ZIP' })).toBeEnabled({ timeout: 30_000 })
   const files = await download(page, '下载字体 ZIP', info.outputPath('tiles.zip'))
@@ -399,6 +408,7 @@ test('下载前按范围提示损失，渐变转为单色，纯文字替换后�
   await page.goto('/')
   await pasteSvg(page, 'letter', house)
   await page.getByRole('button', { name: '查看 letter' }).click()
+  await openExport(page)
   await page.getByRole('button', { name: '图标字体' }).click()
   await expect(page.getByRole('button', { name: '下载字体 ZIP' })).toBeEnabled({ timeout: 30_000 })
   await download(page, '下载字体 ZIP', info.outputPath('original.zip'))
@@ -420,12 +430,12 @@ test('下载前按范围提示损失，渐变转为单色，纯文字替换后�
     { name: 'letter', codepoint: 0xf001, svg: await librarySvg(page, 'letter') },
     { name: 'sunset', codepoint: 0xf002, svg: await librarySvg(page, 'sunset') },
   ]
+  await openExport(page)
   const warnings = page.getByRole('region', { name: '字体转换提示' })
   await expect(warnings).toContainText(/letter.*文字.*码位.*空字形/)
   await expect(warnings).toContainText(/sunset.*渐变.*单色/)
   await expect(warnings).toContainText(/sunset.*裁剪.*蒙版/)
   await page.getByRole('button', { name: '标记 letter' }).click()
-  await page.getByRole('button', { name: /导出设置/ }).click()
   await page.getByRole('radio', { name: '已标记' }).check()
   await expect(warnings).toContainText('letter')
   await expect(warnings).not.toContainText('sunset')

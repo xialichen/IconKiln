@@ -93,7 +93,10 @@ export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }:
   const first = items[0]
   const svg = first && 'svg' in first ? first.svg : undefined
   const issue = error || (!multiple && first && 'error' in first ? first.error : undefined)
-  useEffect(() => { dialog.current?.showModal() }, [])
+  useEffect(() => {
+    if (target) dialog.current?.showModal()
+    else dialog.current?.querySelector('input')?.focus()
+  }, [])
   useEffect(() => {
     if (!input) return
     const controller = new AbortController()
@@ -163,10 +166,12 @@ export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }:
 
   const title = target ? '替换「' + target.name + '」的图形' : '导入 SVG 或随包 JSON'
   return (
-    <dialog {...drop} className="import-svg" ref={dialog} aria-label={title} onCancel={onCancel}>
+    <dialog {...drop} className={target ? 'import-svg' : 'import-svg panel left-panel'} ref={dialog}
+      id={target ? undefined : 'import-panel'} open={target ? undefined : true} aria-label={title}
+      onCancel={onCancel} onKeyDown={event => { if (!target && event.key === 'Escape') onCancel() }}>
       <div className="import-title">
         <h2>{title}</h2>
-        <button aria-label="关闭" onClick={onCancel}><X size={19} /></button>
+        <button aria-label={target ? '关闭' : '收起导入'} onClick={onCancel}><X size={19} /></button>
       </div>
       <label className="import-file">
         <FileUp size={20} aria-hidden />
