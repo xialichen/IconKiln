@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, X } from 'lucide-react'
+import { MarkSetPicker } from '../library/MarkSetPicker'
 import { defaultExportSettings, type ExportSettings, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { ExportFont } from './ExportFont'
@@ -40,7 +41,7 @@ export function ExportSvg({ project, scope, open, onClose, onEdit }: {
   const [failed, setFailed] = useState(false)
   const close = useRef<HTMLButtonElement>(null)
   useEffect(() => { if (open) close.current?.focus() }, [open])
-  const { settings, markSet, ranges, icons } = scope
+  const { settings, ranges, icons } = scope
   const { entries, conflicts, caseConflicts } = useMemo(() => planSvg(icons, settings), [icons, settings])
 
   function change(next: Partial<ExportSettings>) {
@@ -77,7 +78,13 @@ export function ExportSvg({ project, scope, open, onClose, onEdit }: {
           </label>
         ))}
       </div>
-      <p>标记范围按「{markSet.name}」计算。选区仅在本页有效，标记和导出设置随项目保存。</p>
+      {open && (
+        <div className="panel-mark-set">
+          标记集
+          <MarkSetPicker project={project} onEdit={onEdit} />
+        </div>
+      )}
+      <p>选区仅在本页有效，标记和导出设置随项目保存。</p>
       {!icons.length && project.icons.length > 0 && (
         <p className="export-warning">当前范围没有图标，请调整导出范围。</p>
       )}

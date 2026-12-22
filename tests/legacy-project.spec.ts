@@ -184,7 +184,7 @@ test('原范围为当前选中且无标记时，恢复和重开都显示空选�
     await openExport(page)
     await expect(button(page, '导出 SVG ZIP')).toBeDisabled()
     await expectMarks(page, false, false)
-    await expect(page.getByText(/默认标记集/)).toBeVisible()
+    await expect(page.getByRole('combobox', { name: '当前标记集' })).toHaveAttribute('title', /默认标记集/)
     await expect(page.getByRole('radio', { name: /已标记.*0/ })).not.toBeChecked()
     await expect(button(page, '撤销')).toBeDisabled()
     if (action === '恢复') {

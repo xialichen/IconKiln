@@ -7,7 +7,15 @@ import './history.css'
 
 function describe(node: HistoryNode, nodes: HistoryNode[]) {
   if (node.parent === null) return { label: '起点', icon: node.icons[0] }
-  const before = nodes[node.parent].icons
+  const { icons: before, markSets } = nodes[node.parent]
+  if (node.markSets !== markSets) {
+    const changed = node.markSets.find((set, index) => set.name !== markSets[index]?.name || set.id !== markSets[index]?.id)
+    if (changed) {
+      const original = markSets.find(set => set.id === changed.id)
+      if (!original) return { label: '新建标记集 · ' + changed.name }
+      if (original.name !== changed.name) return { label: '重命名标记集 · ' + original.name + ' → ' + changed.name }
+    }
+  }
   const after = node.icons
   if (after.length < before.length) {
     const icon = before.find((item, index) => item.id !== after[index]?.id)!
@@ -21,12 +29,15 @@ function describe(node: HistoryNode, nodes: HistoryNode[]) {
       !sameList(original.markSetIds, icon.markSetIds) || !sameList(original.tags, icon.tags) || original.note !== icon.note
   })
   const icon = changes[0]
-  if (changes.length > 1) return { label: '批量更新 ' + changes.length + ' 枚图标', icon }
   if (!icon) return { label: '更新图标库', icon }
   const original = before.find(item => item.id === icon.id)
   if (original && !sameList(original.markSetIds, icon.markSetIds)) {
-    return { label: (icon.markSetIds.length > original.markSetIds.length ? '标记 ' : '取消标记 ') + icon.name, icon }
+    const added = icon.markSetIds.length > original.markSetIds.length
+    const set = node.markSets.find(set => original.markSetIds.includes(set.id) !== icon.markSetIds.includes(set.id))
+    const target = changes.length > 1 ? changes.length + ' 枚图标' : icon.name
+    return { label: (added ? '标记 ' : '取消标记 ') + target + (set ? ' · ' + set.name : ''), icon }
   }
+  if (changes.length > 1) return { label: '批量更新 ' + changes.length + ' 枚图标', icon }
   if (original && !sameList(original.tags, icon.tags)) {
     return { label: (icon.tags.length > original.tags.length ? '添加标签 · ' : '移除标签 · ') + icon.name, icon }
   }
