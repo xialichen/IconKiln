@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Check, Copy, Download, Eye, Layers, ListChecks, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { Check, Copy, Download, Eye, Flag, Layers, ListChecks, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { ExportSvg, useExportScope } from '../export/ExportSvg'
-import { updateIcon, type Icon, type Project } from '../projects/project'
+import { changeIcon, updateIcon, type Icon, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { applyImport, type ImportItem } from './addIcon'
 import { BatchPanel } from './BatchPanel'
@@ -10,6 +10,7 @@ import { GridView, type Density } from './GridView'
 import { HistoryControls, HistoryPanel } from './HistoryControls'
 import { ImportDialog, ImportReport } from './ImportDialog'
 import { LibrarySearch, searchIcons } from './LibrarySearch'
+import { MarkSetPicker } from './MarkSetPicker'
 import { SourceEditor } from './SourceEditor'
 import { useFileDrop } from './useFileDrop'
 import './library.css'
@@ -152,6 +153,10 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
   const [dragStartSelection, setDragStartSelection] = useState<Set<string>>()
   const matches = searchIcons(project, query, dragStartSelection ?? selected)
   const selection = project.icons.filter(icon => selected.has(icon.id))
+  const markedCount = selection.filter(icon => icon.markSetIds.includes(project.activeMarkSetId)).length
+  const allMarked = selection.length > 0 && selection.length === markedCount
+  const panelHasPicker = left === 'batch' || left === 'export'
+  const markAction = allMarked ? '取消标记' : '加标记'
   const outsideResults = new Set(selection.map(icon => icon.id))
   for (const icon of matches) outsideResults.delete(icon.id)
   const current = selection.length === 1 ? selection[0] : undefined
@@ -189,11 +194,14 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
     closeImport()
   }
 
-  function mark(target: Icon) {
+  function mark(targets: Set<string>, add: boolean) {
     const id = project.activeMarkSetId
-    const markSetIds = target.markSetIds.includes(id)
-      ? target.markSetIds.filter(set => set !== id) : [...target.markSetIds, id]
-    onEdit?.(updateIcon(project, target, { markSetIds }).project)
+    const icons = project.icons.map(icon => {
+      if (!targets.has(icon.id) || icon.markSetIds.includes(id) === add) return icon
+      const markSetIds = add ? [...icon.markSetIds, id] : icon.markSetIds.filter(set => set !== id)
+      return changeIcon(icon, { markSetIds })
+    })
+    onEdit?.({ ...project, icons })
   }
 
   function update(change: Pick<Icon, 'name'> | Pick<Icon, 'svg'>) {
@@ -243,6 +251,7 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
         )}
         {left === 'batch' && (
           <BatchPanel project={project} selection={selection} onSelect={setSelected} selectMatches={selectMatches}
+            onEdit={onEdit} markedCount={markedCount} onMark={add => mark(selected, add)}
             onClose={() => { setLeft(undefined); batchButton.current?.focus() }} />
         )}
         <ExportSvg project={project} scope={scope} open={left === 'export'} onEdit={onEdit}
@@ -262,6 +271,14 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
             <>
               <SelectionToolbar matches={matches} selection={selection} onShowSelection={() => setQuery(':selected')}>
                 {selectMatches}
+                <div className="selection-marks">
+                  <button className="lib-action" aria-label={markAction} title={markAction + ' · ' + scope.markSet.name}
+                    disabled={!onEdit || !selection.length} onClick={() => mark(selected, !allMarked)}>
+                    <Flag size={16} fill={allMarked ? 'currentColor' : 'none'} aria-hidden />
+                    {panelHasPicker && markAction}
+                  </button>
+                  {!panelHasPicker && <MarkSetPicker compact project={project} onEdit={onEdit} />}
+                </div>
                 {selection.length > 0 && (
                   <button className="lib-action" onClick={() => setSelected(new Set())}>
                     <X size={14} aria-hidden />清空选区
@@ -275,7 +292,8 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
               <div className="icon-workspace">
                 <IconGrid icons={matches} selected={selected} onSelect={setSelected}
                   onDragChange={dragging => setDragStartSelection(dragging ? selected : undefined)}
-                  activeMarkSetId={project.activeMarkSetId} onMark={onEdit && mark}
+                  activeMarkSetId={project.activeMarkSetId}
+                  onMark={onEdit && (icon => mark(new Set([icon.id]), !icon.markSetIds.includes(project.activeMarkSetId)))}
                   comparing={comparing} currentButton={currentButton} onRename={onEdit && (icon => { setRight(undefined); setRenaming(icon.id) })} />
               </div>
             </>
