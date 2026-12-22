@@ -41,27 +41,35 @@ export function planImport(icons: Icon[], items: ImportItem[], match = false): I
   })
 }
 
+export type ImportReportItem = ImportItem & { iconId?: string }
+
 export function applyImport(project: Project, plan: ImportItem[]) {
   const available = availableCodepoints(project.codepoints)
   const codepoints = { ...project.codepoints }
   const icons = [...project.icons]
+  const report: ImportReportItem[] = []
   for (const item of plan) {
-    if ('error' in item) continue
+    if ('error' in item) {
+      report.push(item)
+      continue
+    }
     if (item.replaceIndex !== undefined) {
       const icon = icons[item.replaceIndex]
       icons[item.replaceIndex] = changeIcon(icon, { svg: item.svg })
+      report.push({ ...item, iconId: icon.id })
       continue
     }
     const { value: codepoint } = available.next()
     if (codepoint === undefined) return
     const id = crypto.randomUUID()
+    report.push({ ...item, iconId: id })
     codepoints[codepoint] = id
     icons.push({ id, name: item.name, svg: item.svg, codepoint, markSetIds: [], tags: [], note: '' })
   }
-  return { ...project, icons, codepoints }
+  return { project: { ...project, icons, codepoints }, report }
 }
 
 export function importIcons(project: Project, inputs: Pick<Icon, 'name' | 'svg'>[]) {
   const plan = planImport(project.icons, inputs.map(({ name, svg }) => ({ name, svg, source: name })))
-  return applyImport(project, plan)
+  return applyImport(project, plan)?.project
 }

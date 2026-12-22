@@ -151,6 +151,8 @@ test('限制输入和绘制开销，超限后可以继续导入', async ({ page 
 })
 
 test('详情复制库内 SVG，独立文件和隔离页面的渲染与预览一致', async ({ page }, info) => {
+  // 详情宽度随视口变化。取整像素布局，便于用相同尺寸的独立页面逐像素比对。
+  await page.setViewportSize({ width: 1500, height: 900 })
   await isolateClipboard(page)
   await page.goto('/')
   const dialog = await paste(page, home, 'home')
@@ -163,7 +165,7 @@ test('详情复制库内 SVG，独立文件和隔离页面的渲染与预览一�
   const standalone = info.outputPath('home.svg')
   const inline = info.outputPath('example.html')
   await writeFile(standalone, svg)
-  await writeFile(inline, '<!doctype html><style>body{margin:0}</style>' + svg)
+  await writeFile(inline, '<!doctype html><style>body{margin:0}svg{display:block;width:100vw;height:100vh}</style>' + svg)
   await page.addStyleTag({ content: 'img { padding:0 !important; border:0 !important; border-radius:0 !important; background:white !important }' })
   const preview = details.getByRole('img')
   const { x, y, width, height } = (await preview.boundingBox())!

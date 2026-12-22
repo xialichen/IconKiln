@@ -49,7 +49,7 @@ export function Workbench({ project, onEdit, refreshCandidates }: {
     setActive(Math.max(0, active - 1))
   }
 
-  function locate(target: Icon) {
+  function selectTarget(target: Icon) {
     setSelected(new Set([target.id]))
   }
 
@@ -72,11 +72,11 @@ export function Workbench({ project, onEdit, refreshCandidates }: {
       <Library project={project} onEdit={onEdit}
         selected={selected} setSelected={setSelected} generation={generation}
         comparing={!hidden && groups.length > 0} onModify={begin}>
-        {groups.map(({ id, original }, index) => (
+        {() => groups.map(({ id, original }, index) => (
           <CandidatePanel key={id} icons={project.icons} original={original} refresh={refreshCandidates}
             visibility={active !== index ? 'inactive' : hidden ? 'hidden' : 'open'}
             switchGroup={active === index ? switchGroup : null} onHide={() => setHidden(true)} onClear={clear}
-            onReturn={target => { locate(target); setHidden(true) }}
+            onReturn={target => { selectTarget(target); setHidden(true) }}
             onReplace={onEdit && (async (target, svg) => {
               const latest = await refreshCandidates()
               if (!latest) return
@@ -84,7 +84,7 @@ export function Workbench({ project, onEdit, refreshCandidates }: {
               if (!current || current.name !== target.name || graphicVersion(current) !== graphicVersion(target)) return
               const next = updateIcon(latest, current, { svg })
               onEdit(next.project, latest)
-              locate(next.updated)
+              selectTarget(next.updated)
               return next.updated
             })}
             onAdopt={onEdit && (async candidates => {

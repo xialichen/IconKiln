@@ -433,6 +433,7 @@
   border-bottom: 1px solid var(--line);
   font-size: 12px;
 }
+.import-report .import-rows li { grid-template-columns: 36px 1fr auto }
 .import-report .import-rows { max-height: min(28dvh, 300px) }
 .import-rows .replace { color: #b3390c }
 .import-svg .import-match { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; cursor: pointer }
@@ -449,7 +450,7 @@
 .import-report p { margin-right: auto }
 .import-report button { display: flex; color: #a3390f; border: 0; background: transparent; padding: 4px }
 .import-report button:hover { text-decoration: underline }
-.import-report button[aria-label] { color: var(--muted) }
+.import-report > div button[aria-label] { color: var(--muted) }
 
 .batch-panel p { font-size: 13px; color: var(--muted) }
 .batch-panel [aria-live] { font-size: 16px; font-weight: 600; color: var(--ink) }

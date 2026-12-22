@@ -50,3 +50,19 @@
 }
 .show-selection:hover { background: var(--accent-soft); text-decoration: underline }
 .show-selection:focus-visible { outline-offset: -2px }
+
+.return-search {
+  color: #a3390f;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--accent-soft);
+  padding: 6px 16px;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.return-search:hover { text-decoration: underline }
+.icon-view[data-located]:focus { outline: 2px dashed #a3390f; outline-offset: 2px }
+.rename-notice { margin-top: 6px; color: var(--muted); font-size: 13px }
