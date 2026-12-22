@@ -6,7 +6,24 @@
   margin-bottom: 16px;
 }
 .source-comparison figure { margin: 0; text-align: center }
-.source-comparison figcaption { color: var(--muted); font-size: 13px; margin-top: 6px }
+.source-comparison figcaption, .source-comparison button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+}
+.source-comparison figcaption { color: var(--muted); font-size: 13px; margin-top: 6px; flex-wrap: wrap }
+.source-comparison button {
+  border: none;
+  color: #a3390f;
+  background: transparent;
+  border-radius: 6px;
+  padding: 4px 7px;
+}
+.source-comparison button:hover { background: var(--accent-soft) }
+.source-conflict { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: #fff7ed }
+.source-copy-message { margin-right: auto }
+.source-editor .import-actions { flex-wrap: wrap }
 .source-comparison .icon-preview { width: 100%; height: clamp(108px, 22dvh, 168px) }
 .source-comparison img { width: min(100%, 112px); height: clamp(72px, 14dvh, 112px); object-fit: contain }
 .source-editor textarea { line-height: 1.6; tab-size: 2; font-size: 14px; max-height: 32dvh }

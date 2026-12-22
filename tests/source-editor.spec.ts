@@ -325,3 +325,32 @@ test('两页同时确认替换，只写入一次，另一页保留完整草稿�
   await button(fresh, '撤销').click()
   await checkIcon(fresh, 'home', 'U+F001', 'black')
 })
+
+async function replaceInLibrary(page: Page, svg: string) {
+  await button(page, '查看 home').click()
+  await button(page, '替换图形').click()
+  await page.getByLabel('SVG 源码').fill(svg)
+  await button(page, '确认替换').click()
+  await expect(page.getByText('已保存到本机')).toBeVisible()
+}
+
+test('切回后可分别复制未完成的草稿和另一页更新的库内 SVG', async ({ page }) => {
+  const draft = '  <svg>\n  <path d="M2\n'
+  const { editor, replace, source, other } = await twoTabs(page, draft)
+  await replaceInLibrary(other, home.replace('black', 'blue'))
+  await button(other, '查看 home').dblclick()
+  const saved = await other.getByRole('textbox', { name: 'SVG 源码' }).inputValue()
+  expect(saved).toContain('stroke="blue"')
+
+  await page.bringToFront()
+  await expect(editor).toContainText('图形已更新')
+  await expect(source).toHaveValue(draft)
+  await expect(replace).not.toBeEnabled()
+  const copied = () => page.evaluate(() => navigator.clipboard.readText())
+  await expect(button(page, '复制草稿')).toBeEnabled()
+  await button(page, '复制草稿').click()
+  await expect.poll(copied).toBe(draft)
+  await editor.getByRole('button', { name: '复制 SVG' }).click()
+  await expect.poll(copied).toBe(saved)
+  await expect(source).toHaveValue(draft)
+})

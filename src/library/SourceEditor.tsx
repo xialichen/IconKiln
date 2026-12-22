@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { Image, X } from 'lucide-react'
+import { Copy, Image, X } from 'lucide-react'
 import { graphicVersion, updateIcon, type Icon, type Project } from '../projects/project'
 import { checkSources, svgImage, type CheckedSvg } from '../svg/check'
 import './source-editor.css'
@@ -92,6 +92,16 @@ export function SourceEditor({ session, original, current, onClose }: {
     if (applied) close()
   }
 
+  const [copyMessage, setCopyMessage] = useState('')
+  async function copy(text: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopyMessage(label + '已复制')
+    } catch {
+      setCopyMessage('无法写入剪贴板，请手动复制。')
+    }
+  }
+
   function requestClose() {
     if (saving) return
     if (changed) discard.current?.showModal()
@@ -116,23 +126,36 @@ export function SourceEditor({ session, original, current, onClose }: {
         <h2 id="source-title">编辑「{current?.name ?? original.name}」的 SVG 源码</h2>
         <button aria-label="关闭" disabled={saving} onClick={requestClose}><X size={19} /></button>
       </div>
-      {updated && <p role="alert">图形已更新，不能用旧草稿替换。</p>}
+      {updated && <p className="source-conflict" role="alert">图形已更新，不能用旧草稿替换。</p>}
       <div className="source-comparison">
         <figure>
-          <div className="icon-preview"><img src={svgImage(original.svg)} alt="原图" /></div>
-          <figcaption>原图</figcaption>
+          <div className="icon-preview">
+            <img src={svgImage(current?.svg ?? original.svg)} alt={updated ? '库内新版' : '原图'} />
+          </div>
+          <figcaption>
+            {updated ? '库内新版' : '原图'}
+            {current && <button type="button" onClick={() => copy(current.svg, '库内 SVG')} title="复制库内 SVG">
+              <Copy size={14} aria-hidden />复制 SVG
+            </button>}
+          </figcaption>
         </figure>
         <figure>
           <div className="icon-preview">
             {preview ? <img src={svgImage(preview)} alt="替换预览" /> : <Image size={24} aria-hidden />}
           </div>
-          <figcaption>替换预览</figcaption>
+          <figcaption>
+            替换预览
+            <button type="button" onClick={() => copy(source, '草稿')}>
+              <Copy size={14} aria-hidden />复制草稿
+            </button>
+          </figcaption>
         </figure>
       </div>
       <label>SVG 源码
         <textarea ref={input} rows={7} spellCheck={false} value={source} readOnly={saving}
           aria-invalid={!!error} aria-describedby="source-message"
           onChange={event => {
+            setCopyMessage('')
             setAccepted(false)
             setSource(event.target.value)
           }} />
@@ -150,6 +173,7 @@ export function SourceEditor({ session, original, current, onClose }: {
         </div>
       )}
       <div className="import-actions">
+        <p className="source-copy-message" role="status">{copyMessage}</p>
         <button className="lib-action" disabled={saving} onClick={requestClose}>取消</button>
         <button className="lib-action primary" disabled={!canReplace} onClick={commit}>确认替换</button>
       </div>
