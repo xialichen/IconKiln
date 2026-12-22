@@ -314,8 +314,8 @@
 .icon-name button:hover { color: var(--ink); background: #f6f6f5 }
 .icon-name button[type=submit] { color: #18855e }
 .icon-name button:disabled { cursor: default; opacity: .45 }
-.icon-name input[aria-invalid=true] { border-color: #b43724; outline-color: #f5baaa }
-#rename-error { color: #b43724; font-size: 13px; margin-bottom: 4px }
+.icon-name input[aria-invalid=true], .batch-rename input[aria-invalid=true] { border-color: #b43724; outline-color: #f5baaa }
+#rename-error, #batch-rename-error { color: #b43724; font-size: 13px; margin-bottom: 4px }
 .icon-details span:not(.selection-label), .import-svg p { color: var(--muted); font-size: 13px }
 .icon-details code { color: var(--ink); padding-left: 6px }
 .icon-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
@@ -468,8 +468,51 @@
 .import-report button:hover { text-decoration: underline }
 .import-report > div button[aria-label] { color: var(--muted) }
 
+.panel-scopes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px }
+.panel-scopes label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 8px;
+  cursor: pointer;
+}
+.panel-scopes input { margin: 0; accent-color: var(--accent); cursor: pointer }
+.panel-scopes label:has(:checked) { background: #fff5ee; border-color: #f4a581; color: #a3390f }
+.panel-scopes span { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums }
+.panel-scopes span { margin-left: auto }
+.panel-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.panel-fields input {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  margin-top: 5px;
+  border-radius: 7px;
+  border: 1px solid #d9d9d7;
+}
+
+.batch-panel { font-size: 13px }
+.batch-panel .import-title { margin-bottom: 10px }
+.batch-panel .lib-action { min-height: 32px; padding-block: 5px }
+.batch-scope { margin: 0; min-width: 0; padding: 0; border: 0 }
+.batch-scope legend {
+  width: 100%;
+  border-top: 1px solid var(--line);
+  padding: 10px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.batch-rename { display: grid; gap: 8px; margin-top: 8px }
+.batch-order { display: flex; gap: 6px; margin-top: 8px }
+.batch-order .lib-action { flex: 1; gap: 5px; padding-inline: 6px }
 .batch-panel p { font-size: 13px; color: var(--muted) }
-.batch-panel [aria-live] { font-size: 16px; font-weight: 600; color: var(--ink) }
-.batch-selection { display: grid; gap: 8px; margin: 14px 0 }
+.batch-panel p[aria-live] { font-size: 16px; font-weight: 600; color: var(--ink) }
+.batch-selection { display: grid; gap: 6px; margin: 10px 0 }
 .batch-selection .lib-action { justify-content: start; font-size: 13px }
 .batch-selection span:not(.selection-label) { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums }

@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Flag, FlagOff, Layers, X } from 'lucide-react'
 import type { Icon, Project } from '../projects/project'
+import { BatchOrder } from './BatchOrder'
+import { BatchRename } from './BatchRename'
 import { MarkSetPicker } from './MarkSetPicker'
 
 export function BatchPanel({ project, selection, selectMatches, onSelect, onClose, onEdit, markedCount, onMark }: {
@@ -14,6 +16,8 @@ export function BatchPanel({ project, selection, selectMatches, onSelect, onClos
   onMark: (add: boolean) => void
 }) {
   const { icons, activeMarkSetId } = project
+  const [scope, setScope] = useState<'selection' | 'all'>('selection')
+  const targets = scope === 'selection' ? selection : icons
   const marked = icons.filter(icon => icon.markSetIds.includes(activeMarkSetId))
   const unmarkedCount = selection.length - markedCount
   return (
@@ -46,6 +50,21 @@ export function BatchPanel({ project, selection, selectMatches, onSelect, onClos
           <FlagOff size={15} aria-hidden />取消标记 <span>{markedCount}</span>
         </button>
       </div>
+      <fieldset className="batch-scope">
+        <legend>批量范围</legend>
+        <div className="panel-scopes">
+          <label>
+            <input type="radio" name="batch-scope" checked={scope === 'selection'} onChange={() => setScope('selection')} />
+            选中项 <span aria-hidden>{selection.length}</span>
+          </label>
+          <label>
+            <input type="radio" name="batch-scope" checked={scope === 'all'} onChange={() => setScope('all')} />
+            全库 <span aria-hidden>{icons.length}</span>
+          </label>
+        </div>
+      </fieldset>
+      <BatchRename project={project} targets={targets} onEdit={onEdit} />
+      <BatchOrder project={project} targets={targets} onEdit={onEdit} />
     </section>
   )
 }
