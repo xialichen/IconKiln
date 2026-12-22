@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
+import { addTag, setNote } from './fixtures/iconMetadata'
+import { importSvgFiles } from './fixtures/importSvg'
 import { calls, configureModel, delayedReply, deliver, key, test, tool, type Service } from './generation-service'
 
 async function openPanel(page: Page) {
@@ -352,4 +354,35 @@ test('本页密钥出现在待查图形中时，服务收不到该图形的缩�
     expect(request.body.includes('data:image')).toBe(false)
     expect(request.body).not.toContain('#336699')
   }
+})
+
+test('本地能按独有标签找到图标，授权查库只按名称匹配且不附带整理信息', async ({ page, service }) => {
+  const tag = '私有检索词-6941'
+  await importSvgFiles(page, ['home', 'mail'])
+  await page.getByRole('button', { name: '查看 home' }).click()
+  await addTag(page, tag)
+  await addTag(page, '内部别名-4157')
+  await setNote(page, '内部说明-9003')
+  await page.getByRole('searchbox', { name: '搜索图标' }).fill(tag)
+  await expect(page.getByRole('button', { name: /^查看 / })).toHaveText(['home'])
+  await configureModel(page, service)
+  const panel = await openPanel(page)
+  await panel.getByRole('button', { name: '允许按需查阅当前项目图标库' }).click()
+  await panel.getByLabel('图标需求').fill('画一个圆形')
+  expect(service.requests).toHaveLength(0)
+  service.replies.push(calls(
+    tool('local', 'search_icons', { query: tag }),
+    tool('public', 'search_icons', { query: 'home' }),
+  ), deliver(final))
+  await panel.getByRole('button', { name: '生成候选' }).click()
+  await expect(panel.getByRole('img', { name: '当前候选 proposal' })).toBeVisible()
+  expect(service.requests).toHaveLength(2)
+  expect(service.requests[0].body).not.toContain(tag)
+  // 第二次请求会回传模型自己的查询词，工具回复仍只允许名称与本次任务的标识。
+  const response = service.requests[1].body
+  expect(JSON.parse(result(response, 'local'))).toEqual({ icons: [], nextOffset: null })
+  expect(JSON.parse(result(response, 'public'))).toEqual({
+    icons: [{ name: 'home', id: expect.any(String) }], nextOffset: null,
+  })
+  for (const request of service.requests) expect(request.body).not.toMatch(/内部别名-4157|内部说明-9003/)
 })

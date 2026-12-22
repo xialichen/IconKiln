@@ -2,7 +2,9 @@ import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
+import { isolateClipboard } from './fixtures/clipboard'
 import { openExport } from './fixtures/delivery'
+import { addTag, setNote } from './fixtures/iconMetadata'
 import { importSvgFiles, pasteSvg } from './fixtures/importSvg'
 
 function toolbar(page: Page) {
@@ -109,7 +111,11 @@ test('仅大小写不同时，快速下载提前提示解压风险，ZIP 保留�
 
 test('切到空的后台标记集后，快速下载失败可重试，仍能拿到官网选中的四枚箭头', async ({ page }) => {
   await importSvgFiles(page, [...arrows, 'home', 'mail'])
-  await page.getByRole('button', { name: '查看 arrow-left' }).dragTo(page.getByRole('button', { name: '查看 arrow-down' }))
+  const first = page.getByRole('button', { name: '查看 arrow-left' })
+  await first.click()
+  await addTag(page, '内部标签')
+  await setNote(page, '未公开的客户备注')
+  await first.dragTo(page.getByRole('button', { name: '查看 arrow-down' }))
   for (const name of ['后台', '官网']) {
     await page.getByRole('button', { name: '新建标记集' }).click()
     await page.getByLabel('标记集名称').fill(name)
@@ -129,7 +135,7 @@ test('切到空的后台标记集后，快速下载失败可重试，仍能拿�
   const files = await zip(page, quick(page))
   await expect(warning).toBeHidden()
   expect(Object.keys(files).sort()).toEqual(arrows.map(name => name + '.svg').sort())
-  for (const file of Object.values(files)) expect(strFromU8(file)).not.toMatch(/官网|后台|markSetIds/)
+  for (const file of Object.values(files)) expect(strFromU8(file)).not.toMatch(/官网|后台|markSetIds|内部标签|未公开的客户备注/)
   await expect(panel.getByRole('radio', { name: '已标记 0' })).toBeChecked()
 })
 
@@ -162,4 +168,27 @@ test('打包期间显示原选区数量，改选并替换图形不改变本次�
   expect(Object.keys(files).sort()).toEqual(['arrow-left.svg', 'arrow-right.svg', 'arrow-up.svg'])
   expect(strFromU8(files['arrow-right.svg'])).toContain('r="4"')
   await expect(quick(page)).toBeEnabled()
+})
+
+test('复制名称后快速下载只取库内 SVG，保留复制格式和剪贴板内容', async ({ page }) => {
+  await isolateClipboard(page)
+  await importSvgFiles(page, ['mail'])
+  await page.getByRole('button', { name: '查看 mail' }).click()
+  await addTag(page, '内部标签')
+  await setNote(page, '未公开的客户备注')
+  const format = toolbar(page).getByRole('combobox', { name: '复制格式' })
+  await expect(format).toBeVisible()
+  await format.selectOption({ label: '名称' })
+  const copy = toolbar(page).getByRole('button', { name: '复制名称' })
+  await copy.click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('mail')
+  const pending = page.waitForEvent('download')
+  await quick(page).click()
+  const download = await pending
+  expect(download.suggestedFilename()).toBe('mail.svg')
+  const svg = await readFile(await download.path(), 'utf8')
+  expect(svg).toContain('<circle')
+  expect(svg).not.toMatch(/内部标签|未公开的客户备注/)
+  await expect(copy).toBeEnabled()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('mail')
 })

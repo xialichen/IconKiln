@@ -1,0 +1,44 @@
+.icon-metadata {
+  flex: none;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 13px;
+}
+.icon-metadata label { font-weight: 550 }
+.tag-field {
+  display: flex;
+  margin-top: 5px;
+  border: 1px solid #d9d9d7;
+  border-radius: 7px;
+  padding: 2px;
+}
+.tag-field input { flex: 1; min-width: 0; border: none; padding: 3px 7px; border-radius: 4px }
+.icon-metadata button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #a3390f;
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: 5px;
+}
+.icon-metadata button:hover:not(:disabled) { background: #ffe2cf }
+.icon-metadata button:disabled { cursor: default; opacity: .6 }
+.tag-field:has([aria-invalid=true]) { border-color: #b43724 }
+#tag-error { color: #b43724; margin-top: 4px }
+.tag-field button { width: 28px; height: 28px }
+.tag-field button:disabled { background: transparent; color: var(--muted) }
+.icon-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px }
+.icon-tags button { padding: 3px 6px 3px 8px; gap: 4px; max-width: 100% }
+.note-label { display: flex; align-items: baseline; justify-content: space-between; margin-top: 12px }
+.note-label small { color: var(--muted); font-size: 12px }
+.icon-metadata textarea {
+  width: 100%;
+  display: block;
+  resize: vertical;
+  margin-top: 5px;
+  border: 1px solid #d9d9d7;
+  border-radius: 7px;
+  padding: 6px 9px;
+}

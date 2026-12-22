@@ -163,6 +163,29 @@
 @container (max-width: 650px) {
   .selection-toolbar .selection-label { display: none }
 }
+.quick-copy { display: flex; position: relative }
+.quick-copy .lib-action { border-radius: 8px 0 0 8px; border-right: 0; padding-inline: 8px }
+.quick-copy select {
+  field-sizing: content;
+  padding-inline: 6px;
+  color: var(--ink);
+  background: white;
+  border: 1px solid #d9d9d7;
+  border-radius: 0 8px 8px 0;
+  cursor: pointer;
+}
+.quick-copy select:hover { background: #f6f6f5 }
+.quick-copy [role=status] {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: white;
+}
 .selection-box {
   position: absolute;
   z-index: 1;
@@ -256,10 +279,10 @@
   width: clamp(240px, 21vw, 320px);
   border-left: 1px solid var(--line);
 }
-.icon-details { display: flex; flex-direction: column; gap: 16px }
+.icon-details { display: flex; flex-direction: column; gap: 12px }
 .icon-details > div { min-width: 0 }
 .icon-details .import-title { margin-bottom: 0; font-size: 15px }
-.icon-details > img { width: 100%; height: 164px; object-fit: contain; padding: 28px }
+.icon-details > img { width: 100%; height: clamp(96px, 16dvh, 164px); object-fit: contain; padding: 16px }
 .icon-sizes > img { width: 100%; height: 172px; object-fit: contain; padding: 12px }
 .icon-sizes h3 { text-align: center; margin-block: 8px }
 .icon-sizes > div {
@@ -294,11 +317,8 @@
 #rename-error { color: #b43724; font-size: 13px; margin-bottom: 4px }
 .icon-details span, .import-svg p { color: var(--muted); font-size: 13px }
 .icon-details code { color: var(--ink); padding-left: 6px }
-.icon-actions, .copy-svg { display: flex; align-items: center; flex-wrap: wrap; gap: 10px }
-.icon-actions { gap: 8px }
-.icon-actions .lib-action { padding-inline: 10px; font-size: 13px }
-.copy-svg label { color: var(--muted); font-size: 13px }
-.copy-svg textarea { display: block; font-family: Consolas, monospace; width: 100% }
+.icon-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+.icon-actions .lib-action { min-height: 32px; padding: 5px 9px; font-size: 13px }
 .icon-details > img, .icon-sizes > img, .icon-preview {
   flex: none;
   border: 1px solid var(--line);
