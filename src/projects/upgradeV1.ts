@@ -80,14 +80,23 @@ export function upgradeStoredV1(old: OldProject) {
     converted.set(entry, icon)
     return icon
   }
+  // IndexedDB 会保留数组空槽，map 会跳过它们。按位置核对，防止备份写出 null 引用。
+  function upgradeIcons(entries: OldIcon[], where: string) {
+    check(Array.isArray(entries), where + '的图标列表无效。')
+    return Array.from(entries, entry => {
+      check(entry, where + '的图标缺失。')
+      return upgrade(entry)
+    })
+  }
   const markSets = [defaultMarkSet]
   const project = {
-    ...old, icons: old.icons.map(upgrade), markSets, activeMarkSetId: defaultMarkSet.id,
+    ...old, icons: upgradeIcons(old.icons, '项目'), markSets, activeMarkSetId: defaultMarkSet.id,
     history: old.history && {
       current: old.history.current,
-      nodes: old.history.nodes.map((node, i) => {
+      nodes: Array.from(old.history.nodes, (node, i) => {
+        check(node, '历史 #' + i + '缺失。')
         fields(node, ['parent', 'redo', 'icons'], '历史 #' + i)
-        return { ...node, icons: node.icons.map(upgrade), markSets }
+        return { ...node, icons: upgradeIcons(node.icons, '历史 #' + i), markSets }
       }),
     },
   }
