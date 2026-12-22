@@ -14,6 +14,7 @@ async function add(page: Page, name: string, svg = home) {
   })
   await dialog.getByRole('button', { name: '确认入库' }).click()
   await expect(page.getByText('已保存到本机')).toBeVisible()
+  await page.getByRole('button', { name: '查看 ' + name, exact: true }).click()
 }
 
 async function reopen(page: Page, project: string, icon: string) {

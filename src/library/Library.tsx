@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, Copy, Flag, LayoutGrid, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { Check, Copy, LayoutGrid, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { ExportSvg } from '../export/ExportSvg'
 import { updateIcon, type Icon, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { applyImport, type ImportItem } from './addIcon'
+import { IconGrid, SelectionToolbar } from './IconGrid'
 import { HistoryControls } from './HistoryControls'
 import { ImportDialog, ImportReport } from './ImportDialog'
 import { useFileDrop } from './useFileDrop'
@@ -32,21 +33,13 @@ function DeleteIconDialog({ icon, onCancel, onConfirm }: {
   )
 }
 
-function IconName({ name, icons, onRename }: {
+function RenameIcon({ name, icons, onRename, onClose }: {
   name: string
   icons: Icon[]
-  onRename?: (value: string) => void
+  onRename: (value: string) => void
+  onClose: (returnFocus?: boolean) => void
 }) {
-  const [draft, setDraft] = useState<string>()
-  if (draft === undefined) return (
-    <div className="icon-name">
-      <h3 title={name}>{name}</h3>
-      <button aria-label="改名" title="改名" disabled={!onRename} onClick={() => setDraft(name)}>
-        <Pencil size={15} aria-hidden />
-      </button>
-    </div>
-  )
-
+  const [draft, setDraft] = useState(name)
   const next = draft.trim()
   const conflict = next !== name && icons.some(icon => icon.name === next)
   const error = !next ? '请输入图标名称。' : conflict ? '图标名称已存在，请换一个名称。' : ''
@@ -54,11 +47,11 @@ function IconName({ name, icons, onRename }: {
     <form onSubmit={event => {
       event.preventDefault()
       if (error) return
-      if (next !== name) onRename?.(next)
-      setDraft(undefined)
+      if (next !== name) onRename(next)
+      onClose(true)
     }} onBlur={event => {
-      if (error || !event.currentTarget.contains(event.relatedTarget)) setDraft(undefined)
-    }} onKeyDown={event => { if (event.key === 'Escape') setDraft(undefined) }}>
+      if (error || !event.currentTarget.contains(event.relatedTarget)) onClose()
+    }} onKeyDown={event => { if (event.key === 'Escape') onClose(true) }}>
       <div className="icon-name">
         <input aria-label="图标名称" value={draft} autoFocus onFocus={event => event.target.select()}
           aria-invalid={!!error} aria-describedby={error ? 'rename-error' : undefined}
@@ -66,7 +59,7 @@ function IconName({ name, icons, onRename }: {
         <button type="submit" aria-label="确认改名" title="确认改名" disabled={!!error}>
           <Check size={17} aria-hidden />
         </button>
-        <button type="button" aria-label="取消改名" title="取消改名" onClick={() => setDraft(undefined)}>
+        <button type="button" aria-label="取消改名" title="取消改名" onClick={() => onClose(true)}>
           <X size={17} aria-hidden />
         </button>
       </div>
@@ -109,8 +102,6 @@ function CopySvg({ svg }: { svg: string }) {
 interface LibraryProps {
   project: Project
   onEdit?: (next: Project) => void
-  currentId?: string
-  setCurrentId: (id?: string) => void
   selected: Set<string>
   setSelected: (ids: Set<string>) => void
   generation: ReactNode
@@ -118,15 +109,14 @@ interface LibraryProps {
   onModify: (icon: Icon) => void
 }
 
-export function Library({ project, onEdit, currentId, setCurrentId, selected, setSelected, generation, comparing, onModify }: LibraryProps) {
+export function Library({ project, onEdit, selected, setSelected, generation, comparing, onModify }: LibraryProps) {
   const [dialog, setDialog] = useState<'import' | 'replace' | 'delete' | File[]>()
   const drop = useFileDrop(files => { if (onEdit && !dialog) setDialog(files) })
   const [report, setReport] = useState<ImportItem[]>()
   const currentButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    currentButton.current?.scrollIntoView({ block: 'nearest' })
-  }, [currentId, comparing])
-  const current = project.icons.find(icon => icon.id === currentId)
+  const [renaming, setRenaming] = useState<string>()
+  const selection = project.icons.filter(icon => selected.has(icon.id))
+  const current = selection.length === 1 ? selection[0] : undefined
   const importButton = (
     <button className="lib-action primary" title="导入 SVG 或随包 JSON" disabled={!onEdit} onClick={() => setDialog('import')}>
       <Upload size={17} aria-hidden />导入 SVG
@@ -137,16 +127,8 @@ export function Library({ project, onEdit, currentId, setCurrentId, selected, se
     const next = applyImport(project, plan)
     if (!next) return '项目的字体码位已耗尽。可替换现有图形，或在新项目中入库。'
     setReport(plan.length > 1 ? plan : undefined)
-    onEdit?.(next.project)
-    setCurrentId(next.currentId)
+    onEdit?.(next)
     setDialog(undefined)
-  }
-
-  function select(id: string) {
-    const next = new Set(selected)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    setSelected(next)
   }
 
   function mark(target: Icon) {
@@ -160,8 +142,8 @@ export function Library({ project, onEdit, currentId, setCurrentId, selected, se
   }
 
   function remove() {
-    onEdit?.({ ...project, icons: project.icons.filter(icon => icon.id !== currentId) })
-    setCurrentId(undefined)
+    onEdit?.({ ...project, icons: project.icons.filter(icon => icon !== current) })
+    setSelected(new Set())
     setDialog(undefined)
   }
 
@@ -185,49 +167,54 @@ export function Library({ project, onEdit, currentId, setCurrentId, selected, se
           {importButton}
         </div>
       ) : (
-        <div className="icon-grid">
-          {project.icons.map(icon => (
-            <div className="icon-tile" key={icon.id}>
-              <button className="icon-view" aria-pressed={current === icon} aria-label={'查看 ' + icon.name}
-                ref={current === icon ? currentButton : undefined}
-                onClick={() => setCurrentId(icon.id)} title={icon.name}>
-                <img loading="lazy" decoding="async" src={svgImage(icon.svg)} alt="" width={36} height={36} />
-                <span>{icon.name}</span>
+        <>
+          <SelectionToolbar count={project.icons.length} selection={selection}>
+            {selection.length > 0 && (
+              <button className="lib-action" onClick={() => setSelected(new Set())}>
+                <X size={14} aria-hidden />清空选区
               </button>
-              <label title="临时选中，刷新后清除">
-                <input type="checkbox" aria-label={'选中 ' + icon.name}
-                  checked={selected.has(icon.id)} onChange={() => select(icon.id)} />
-              </label>
-              <button className="icon-mark" aria-pressed={!!icon.marked} aria-label={'标记 ' + icon.name}
-                title={icon.marked ? '取消标记' : '标记，随项目保存'} disabled={!onEdit} onClick={() => mark(icon)}>
-                <Flag size={15} fill={icon.marked ? 'currentColor' : 'none'} aria-hidden />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-      {current && (
-        <section className="icon-details" aria-label="图标详情">
-          <img src={svgImage(current.svg)} alt={current.name} width={72} height={72} />
-          <div>
-            <IconName key={current.id} name={current.name} icons={project.icons}
-              onRename={onEdit && (name => update({ name }))} />
-            <span>字体码位 <code>{codepoint(current)}</code></span>
+            )}
+          </SelectionToolbar>
+          <div className="icon-workspace">
+            <IconGrid icons={project.icons} selected={selected} onSelect={setSelected} onMark={onEdit && mark}
+              comparing={comparing} currentButton={currentButton} onRename={onEdit && (icon => setRenaming(icon.id))} />
+            {current && (
+              <section className="icon-details" aria-label="图标详情">
+                <img src={svgImage(current.svg)} alt={current.name} width={72} height={72} />
+                <div>
+                  {renaming === current.id && onEdit ? (
+                    <RenameIcon key={current.id} name={current.name} icons={project.icons}
+                      onRename={name => update({ name })} onClose={returnFocus => {
+                        setRenaming(undefined)
+                        if (returnFocus) currentButton.current?.focus()
+                      }} />
+                  ) : (
+                    <div className="icon-name">
+                      <h3 title={current.name}>{current.name}</h3>
+                      <button aria-label="改名" title="改名" disabled={!onEdit} onClick={() => setRenaming(current.id)}>
+                        <Pencil size={15} aria-hidden />
+                      </button>
+                    </div>
+                  )}
+                  <span>字体码位 <code>{codepoint(current)}</code></span>
+                </div>
+                <div className="icon-actions">
+                  <CopySvg key={current.id} svg={current.svg} />
+                  <button className="lib-action generation" title="从这枚图标开始一组新候选" disabled={!onEdit} onClick={() => onModify(current)}>
+                    <Sparkles size={16} aria-hidden />AI 修改
+                  </button>
+                  <button className="lib-action" disabled={!onEdit} onClick={() => setDialog('replace')}>
+                    <Replace size={16} aria-hidden />替换图形
+                  </button>
+                  <button className="lib-action remove-icon" aria-label="删除图标" title="删除图标"
+                    disabled={!onEdit} onClick={() => setDialog('delete')}>
+                    <Trash2 size={16} aria-hidden />
+                  </button>
+                </div>
+              </section>
+            )}
           </div>
-          <div className="icon-actions">
-            <CopySvg key={current.id} svg={current.svg} />
-            <button className="lib-action generation" title="从这枚图标开始一组新候选" disabled={!onEdit} onClick={() => onModify(current)}>
-              <Sparkles size={16} aria-hidden />AI 修改
-            </button>
-            <button className="lib-action" disabled={!onEdit} onClick={() => setDialog('replace')}>
-              <Replace size={16} aria-hidden />替换图形
-            </button>
-            <button className="lib-action remove-icon" aria-label="删除图标" title="删除图标"
-              disabled={!onEdit} onClick={() => setDialog('delete')}>
-              <Trash2 size={16} aria-hidden />
-            </button>
-          </div>
-        </section>
+        </>
       )}
       {(dialog === 'import' || Array.isArray(dialog)) && (
         <ImportDialog icons={project.icons} initialFiles={Array.isArray(dialog) ? dialog : undefined}

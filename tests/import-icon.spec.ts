@@ -1,3 +1,4 @@
+import { isolateClipboard } from './fixtures/clipboard'
 import { writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -26,6 +27,7 @@ test('选择 SVG 文件后先预览，确认入库一次，刷新后图形、名
   await dialog.getByRole('button', { name: '确认入库' }).click()
   await expect(page.getByText('1 枚图标')).toBeVisible()
   await expect(page.getByText('已保存到本机')).toBeVisible()
+  await page.getByRole('button', { name: '查看 home' }).click()
   const details = page.getByRole('region', { name: '图标详情' })
   await expect(details).toContainText('home')
   await expect(details).toContainText('U+F001')
@@ -111,6 +113,7 @@ test('跳过空白、损坏和无法安全使用的 SVG，不占码位、不改�
   await dialog.getByLabel('SVG 源码').fill(start + '<g fill="white">' + square + '</g></svg>')
   await dialog.getByLabel('图标名称').fill('white')
   await confirm.click()
+  await page.getByRole('button', { name: '查看 white' }).click()
   await expect(page.getByText('U+F002')).toBeVisible()
   await expect(page.getByText('已保存到本机')).toBeVisible()
   await page.reload()
@@ -141,15 +144,18 @@ test('限制输入和绘制开销，超限后可以继续导入', async ({ page 
     await expect(dialog.getByRole('button', { name: '确认入库' })).toBeDisabled()
   }
   await dialog.getByLabel('SVG 源码').fill(sun)
+  await dialog.getByLabel('图标名称').fill('sun')
   await dialog.getByRole('button', { name: '确认入库' }).click()
+  await page.getByRole('button', { name: '查看 sun' }).click()
   await expect(page.getByText('U+F001')).toBeVisible()
 })
 
 test('详情复制库内 SVG，独立文件和隔离页面的渲染与预览一致', async ({ page }, info) => {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await isolateClipboard(page)
   await page.goto('/')
   const dialog = await paste(page, home, 'home')
   await dialog.getByRole('button', { name: '确认入库' }).click()
+  await page.getByRole('button', { name: '查看 home' }).click()
   const details = page.getByRole('region', { name: '图标详情' })
   await details.getByRole('button', { name: '复制 SVG' }).click({ timeout: 3000 })
   await expect(details.getByText('已复制')).toBeVisible()

@@ -1,3 +1,4 @@
+import { isolateClipboard } from './fixtures/clipboard'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -70,7 +71,7 @@ test('切换范围同步更新字体包和示例，空范围禁用下载', async
   await expect(button).toBeEnabled({ timeout: 30_000 })
   await page.getByRole('radio', { name: '当前选中' }).check()
   await expect(button).toBeDisabled()
-  await page.getByRole('checkbox', { name: '选中 dot' }).check()
+  await page.getByRole('button', { name: '查看 dot' }).click()
   for (const [scope, name, codepoint] of [['当前选中', 'dot', 0xf002], ['已标记', 'house', 0xf001]] as const) {
     await page.getByRole('radio', { name: scope }).check()
     const zip = await download(page, '下载字体 ZIP', info.outputPath(name + '.zip'))
@@ -123,6 +124,7 @@ test('解压后从磁盘单独加载四种字体，按原码位绘出屋顶与�
   const name = '屋顶 & <b>家</b>'
   await pasteSvg(page, name, house)
   await pasteSvg(page, '停用', house)
+  await page.getByRole('button', { name: '查看 停用' }).click()
   await page.getByRole('button', { name: '删除图标' }).click()
   await page.getByRole('button', { name: '确认删除' }).click()
   await pasteSvg(page, 'dot', dot)
@@ -390,9 +392,10 @@ test('复用图形按引用位置和继承颜色绘制，不把定义或透明�
 
 test('下载前按范围提示损失，渐变转为单色，纯文字替换后保留码位、空字形和库内 SVG', async ({ page }, info) => {
   test.setTimeout(90_000)
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await isolateClipboard(page)
   await page.goto('/')
   await pasteSvg(page, 'letter', house)
+  await page.getByRole('button', { name: '查看 letter' }).click()
   await page.getByRole('button', { name: '图标字体' }).click()
   await expect(page.getByRole('button', { name: '下载字体 ZIP' })).toBeEnabled({ timeout: 30_000 })
   await download(page, '下载字体 ZIP', info.outputPath('original.zip'))

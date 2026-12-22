@@ -15,6 +15,7 @@ async function add(page: Page, name: string, svg: string) {
     name: name + '.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg),
   })
   await dialog.getByRole('button', { name: '确认入库' }).click()
+  await page.getByRole('button', { name: '查看 ' + name, exact: true }).click()
 }
 
 async function modify(page: Page) {
@@ -236,7 +237,7 @@ test('同组跨轮试换，逐次撤销和重做，重开仍是原码位', async
   await replace.click()
   await expect(image).toHaveAttribute('src', first!)
   await expect(panel.getByRole('button', { name: '预览候选 chimney' })).toContainText('当前版本')
-  await expect(page.getByRole('checkbox', { name: '选中 home' })).toBeChecked()
+  await expect(page.getByRole('button', { name: '查看 home', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await panel.getByRole('button', { name: '继续修改' }).click()
   await panel.getByLabel('图标需求').fill('改成绿色')
   await panel.getByRole('button', { name: '生成候选' }).click()
@@ -295,14 +296,14 @@ test('窄屏部分失败时仍能比较并另存，回到原图标不改图形�
   await expect(details.getByRole('heading')).toHaveText('home1')
   await expect(details.getByRole('img')).toHaveAttribute('src', changed!)
   await expect(details).toContainText('U+F002')
-  await expect(page.getByRole('checkbox', { name: '选中 home1' })).toBeChecked()
+  await expect(page.getByRole('button', { name: '查看 home1', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(panel).toContainText('已入库')
   await expect(panel.getByRole('button', { name: '替换 home' })).toBeEnabled()
   await panel.getByRole('button', { name: '回到 home' }).click()
   await expect(panel).toBeHidden()
   await expect(details.getByRole('heading')).toHaveText('home')
   await expect(details.getByRole('img')).toHaveAttribute('src', original!)
-  await expect(page.getByRole('checkbox', { name: '选中 home', exact: true })).toBeChecked()
+  await expect(page.getByRole('button', { name: '查看 home', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: '撤销' }).click()
   await expect(page.getByText('1 枚图标')).toBeVisible()
   await page.getByRole('button', { name: '查看候选' }).click()

@@ -72,10 +72,9 @@ async function measure(label: string, feedback: Locator | Promise<number>, actio
 async function startEdit(page: Page) {
   await page.getByRole('link', { name: '未命名项目', exact: true }).click()
   await checkBuild(page)
-  const select = page.getByLabel('选中 home', { exact: true })
-  await select.check()
-  await expect(select).toBeChecked()
-  await page.getByLabel('查看 home', { exact: true }).click()
+  const select = page.getByRole('button', { name: '查看 home', exact: true })
+  await select.click()
+  await expect(select).toHaveAttribute('aria-pressed', 'true')
   const details = page.getByRole('region', { name: '图标详情' })
   await expect(details).toContainText('U+F001')
   const preview = details.getByRole('img', { name: 'home' })

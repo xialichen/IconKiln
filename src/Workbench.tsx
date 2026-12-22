@@ -15,7 +15,6 @@ export function Workbench({ project, onEdit, refreshCandidates }: {
   onEdit?: (next: Project, previous?: Project) => void
   refreshCandidates: () => Promise<Project | undefined>
 }) {
-  const [currentId, setCurrentId] = useState<string>()
   const [selected, setSelected] = useState(() => new Set<string>())
   const [groups, setGroups] = useState<CandidateGroup[]>([])
   const [active, setActive] = useState(0)
@@ -30,6 +29,15 @@ export function Workbench({ project, onEdit, refreshCandidates }: {
     return () => window.removeEventListener('pagehide', leave)
   }, [])
 
+  // 撤销入库、切换历史分支或载入新版时，离开图标库的身份也离开选区。
+  useEffect(() => {
+    setSelected(ids => {
+      if (!ids.size) return ids
+      const kept = project.icons.filter(icon => ids.has(icon.id))
+      return kept.length === ids.size ? ids : new Set(kept.map(icon => icon.id))
+    })
+  }, [project.icons])
+
   function begin(original?: Icon) {
     setGroups([...groups, { id: (groups.at(-1)?.id ?? 0) + 1, original }])
     setActive(groups.length)
@@ -42,7 +50,6 @@ export function Workbench({ project, onEdit, refreshCandidates }: {
   }
 
   function locate(target: Icon) {
-    setCurrentId(target.id)
     setSelected(new Set([target.id]))
   }
 
@@ -62,7 +69,7 @@ export function Workbench({ project, onEdit, refreshCandidates }: {
   )
   return (
     <main className="workbench">
-      <Library project={project} onEdit={onEdit} currentId={currentId} setCurrentId={setCurrentId}
+      <Library project={project} onEdit={onEdit}
         selected={selected} setSelected={setSelected} generation={generation}
         comparing={!hidden && groups.length > 0} onModify={begin} />
       {groups.map(({ id, original }, index) => (
@@ -88,7 +95,6 @@ export function Workbench({ project, onEdit, refreshCandidates }: {
             if (!next) return '项目的字体码位已耗尽，请在新项目中入库。'
             onEdit(next, latest)
             const added = next.icons.slice(latest.icons.length)
-            setCurrentId(added.at(-1)?.id)
             setSelected(new Set(added.map(icon => icon.id)))
             return added
           })} />

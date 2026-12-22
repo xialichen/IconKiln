@@ -44,7 +44,7 @@ async function verify(page: Page, name: string, codepoint: string, shape: string
 
 test('从 SVG ZIP 找回仅交付的一枚图标，默认按库名追加数字并分配本项目的新码位', async ({ page }) => {
   await add(page, [file('home.svg', circle), file('star.svg', square)])
-  await page.getByLabel('选中 home').check()
+  await page.getByRole('button', { name: '查看 home' }).click()
   await page.getByRole('button', { name: /导出设置/ }).click()
   await page.getByLabel('文件名前缀').fill('ui-')
   await page.getByRole('radio', { name: '当前选中' }).check()
@@ -152,7 +152,8 @@ test('大小写同名回导时默认追加数字，撤销后按名称只更新�
   await page.getByRole('button', { name: /导出设置/ }).click()
   await page.getByLabel(/追加码位后缀/).check()
   await page.getByRole('radio', { name: '当前选中' }).check()
-  for (const name of ['Search', 'search']) await page.getByLabel('选中 ' + name, { exact: true }).check()
+  await page.getByRole('button', { name: '查看 Search', exact: true }).click()
+  await page.getByRole('button', { name: '查看 search', exact: true }).click({ modifiers: ['ControlOrMeta'] })
   const path = await manifest(page, '导出 SVG ZIP')
   const items = JSON.parse(await readFile(path, 'utf8'))
   expect(items.icons.map((icon: { file: string }) => icon.file)).toEqual(['search-U0xF001.svg', 'Search-U0xF002.svg'])

@@ -74,7 +74,7 @@ export function ExportSvg({ project, selected, onEdit }: {
                 </label>
               ))}
             </div>
-            <p>勾选仅在本页有效，标记和导出设置随项目保存。</p>
+            <p>选区仅在本页有效，标记和导出设置随项目保存。</p>
             <h3>SVG 文件名</h3>
             <div className="export-names">
               <label>文件名前缀
