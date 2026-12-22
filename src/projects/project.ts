@@ -11,7 +11,7 @@ export interface Icon {
   graphicId?: string
 }
 
-// 首次入库沿用图标身份。改名、标记不改变图形，另行换回相同 SVG 也会得到新版本。
+// 首次入库沿用图标身份。改名和整理不改变图形，另行换回相同 SVG 也会得到新版本。
 export function graphicVersion(icon: Icon) {
   return icon.graphicId ?? icon.id
 }
@@ -23,7 +23,8 @@ export interface MarkSet {
 
 export const defaultMarkSet: MarkSet = { id: 'default', name: '默认标记集' }
 
-type IconChange = Pick<Icon, 'name'> | Pick<Icon, 'markSetIds'> | Pick<Icon, 'svg'>
+export type IconChange = Pick<Icon, 'name'> | Pick<Icon, 'svg'> | Pick<Icon, 'markSetIds'> |
+  Pick<Icon, 'tags'> | Pick<Icon, 'note'>
 
 export function changeIcon(icon: Icon, change: IconChange) {
   return 'svg' in change ? { ...icon, ...change, graphicId: crypto.randomUUID() } : { ...icon, ...change }
