@@ -1,3 +1,4 @@
+import { openExport } from './fixtures/delivery'
 import { readFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
@@ -226,6 +227,7 @@ test('查库授权按连接和项目隔离，逐次核对发送记录、项目�
   await configureModel(page, service)
   await request('back', true)
   const project = await backup(page, 'authorized.json')
+  await openExport(page)
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出 SVG ZIP' }).click()
   const path = test.info().outputPath('authorized.zip')

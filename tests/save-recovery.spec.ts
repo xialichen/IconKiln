@@ -1,3 +1,4 @@
+import { openExport } from './fixtures/delivery'
 import { readFile, stat } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
@@ -150,6 +151,7 @@ test('主动进入临时模式后可编辑、导出与备份，存储恢复后�
   await button(page, '改名').click()
   await page.getByLabel('图标名称').fill('mail')
   await button(page, '确认改名').click()
+  await openExport(page)
   const zip = await download(page, '导出 SVG ZIP', 'temporary.zip')
   const files = unzipSync(await readFile(zip))
   expect(Object.keys(files).sort()).toEqual(['icons.json', 'mail.svg'])

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, Copy, LayoutGrid, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
-import { ExportSvg } from '../export/ExportSvg'
+import { Check, Copy, Download, Eye, Layers, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { ExportSvg, useExportScope } from '../export/ExportSvg'
 import { updateIcon, type Icon, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { applyImport, type ImportItem } from './addIcon'
+import { BatchPanel } from './BatchPanel'
 import { IconGrid, SelectionToolbar } from './IconGrid'
-import { HistoryControls } from './HistoryControls'
+import { GridView, type Density } from './GridView'
+import { HistoryControls, HistoryPanel } from './HistoryControls'
 import { ImportDialog, ImportReport } from './ImportDialog'
 import { useFileDrop } from './useFileDrop'
 import './library.css'
@@ -104,31 +106,43 @@ interface LibraryProps {
   onEdit?: (next: Project) => void
   selected: Set<string>
   setSelected: (ids: Set<string>) => void
+  children: ReactNode
   generation: ReactNode
   comparing: boolean
   onModify: (icon: Icon) => void
 }
 
-export function Library({ project, onEdit, selected, setSelected, generation, comparing, onModify }: LibraryProps) {
-  const [dialog, setDialog] = useState<'import' | 'replace' | 'delete' | File[]>()
-  const drop = useFileDrop(files => { if (onEdit && !dialog) setDialog(files) })
+export function Library({ project, onEdit, selected, setSelected, generation, comparing, onModify, children }: LibraryProps) {
+  const [density, setDensity] = useState<Density>('normal')
+  const [dialog, setDialog] = useState<'replace' | 'delete'>()
+  const [left, setLeft] = useState<'import' | 'batch' | 'export' | File[]>()
+  const importing = left === 'import' || Array.isArray(left)
+  const importButton = useRef<HTMLButtonElement>(null)
+  const batchButton = useRef<HTMLButtonElement>(null)
+  const exportButton = useRef<HTMLButtonElement>(null)
+  const scope = useExportScope(project, selected)
+  const drop = useFileDrop(files => { if (onEdit && !dialog) setLeft(files) })
   const [report, setReport] = useState<ImportItem[]>()
+  const [right, setRight] = useState<'history' | 'preview'>()
+  const historyButton = useRef<HTMLButtonElement>(null)
   const currentButton = useRef<HTMLButtonElement>(null)
   const [renaming, setRenaming] = useState<string>()
   const selection = project.icons.filter(icon => selected.has(icon.id))
   const current = selection.length === 1 ? selection[0] : undefined
-  const importButton = (
-    <button className="lib-action primary" title="导入 SVG 或随包 JSON" disabled={!onEdit} onClick={() => setDialog('import')}>
-      <Upload size={17} aria-hidden />导入 SVG
-    </button>
-  )
+
+  if (!current && right === 'preview') setRight(undefined)
+
+  function closeImport() {
+    setLeft(undefined)
+    importButton.current?.focus()
+  }
 
   function adopt(plan: ImportItem[]) {
     const next = applyImport(project, plan)
     if (!next) return '项目的字体码位已耗尽。可替换现有图形，或在新项目中入库。'
     setReport(plan.length > 1 ? plan : undefined)
     onEdit?.(next)
-    setDialog(undefined)
+    closeImport()
   }
 
   function mark(target: Icon) {
@@ -151,39 +165,92 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
   }
 
   return (
-    <section {...drop} className="library" data-comparing={comparing || undefined} aria-label="图标库">
+    <section {...drop} className="library" data-density={density} data-comparing={comparing || undefined} aria-label="图标库">
       <div className="library-tools">
-        <LayoutGrid size={20} aria-hidden="true" />
         <h2>图标库</h2>
         <span className="count">{project.icons.length} 枚图标</span>
-        <HistoryControls project={project} onEdit={onEdit} />
-        {project.icons.length > 0 && importButton}
+        <button ref={importButton} className="lib-action primary" title="导入 SVG 或随包 JSON"
+          aria-expanded={importing} aria-controls="import-panel" disabled={!onEdit}
+          onClick={() => setLeft(importing ? undefined : 'import')}>
+          <Upload size={17} aria-hidden />导入 SVG
+        </button>
         {generation}
-        <ExportSvg project={project} selected={selected} onEdit={onEdit} />
+        <button ref={batchButton} className="lib-action" aria-expanded={left === 'batch'} aria-controls="batch-panel"
+          onClick={() => setLeft(left === 'batch' ? undefined : 'batch')}>
+          <Layers size={16} aria-hidden />批量操作
+        </button>
+        <button ref={exportButton} className="lib-action export-toggle" aria-expanded={left === 'export'}
+          aria-controls="export-panel" onClick={() => setLeft(left === 'export' ? undefined : 'export')}>
+          <Download size={16} aria-hidden />导出设置
+          {scope.setName && <span className="export-set" title={scope.setName}>{scope.setName}</span>}
+          <span>{scope.label}</span>
+        </button>
+        <HistoryControls ref={historyButton} project={project} onEdit={onEdit} open={right === 'history'}
+          onToggle={() => setRight(right === 'history' ? undefined : 'history')} />
+        <GridView value={density} onChange={setDensity} />
       </div>
-      {report && <ImportReport plan={report} onDismiss={() => setReport(undefined)} />}
-      {project.icons.length === 0 ? (
-        <div className="empty">
-          <img src="/empty.svg" alt="" width={320} height={190} />
-          <h3>图标库还是空的</h3>
-          <p>请先导入 SVG 或随包 JSON，确认入库后再导出整套图标。下载项目备份可保留图标和字体码位。</p>
-          {importButton}
-        </div>
-      ) : (
-        <>
-          <SelectionToolbar count={project.icons.length} selection={selection}>
-            {selection.length > 0 && (
-              <button className="lib-action" onClick={() => setSelected(new Set())}>
-                <X size={14} aria-hidden />清空选区
+      <div className="library-body">
+        {importing && onEdit && (
+          <ImportDialog icons={project.icons} initialFiles={Array.isArray(left) ? left : undefined}
+            onCancel={closeImport} onAdopt={adopt} />
+        )}
+        {left === 'batch' && (
+          <BatchPanel project={project} selection={selection} onSelect={setSelected}
+            onClose={() => { setLeft(undefined); batchButton.current?.focus() }} />
+        )}
+        <ExportSvg project={project} scope={scope} open={left === 'export'} onEdit={onEdit}
+          onClose={() => { setLeft(undefined); exportButton.current?.focus() }} />
+        <div className="library-center">
+          {report && <ImportReport plan={report} onDismiss={() => setReport(undefined)} />}
+          {project.icons.length === 0 ? (
+            <div className="empty">
+              <img src="/empty.svg" alt="" width={320} height={190} />
+              <h3>图标库还是空的</h3>
+              <p>请先导入 SVG 或随包 JSON，确认入库后再导出整套图标。下载项目备份可保留图标和字体码位。</p>
+              <button className="lib-action" disabled={!onEdit} onClick={() => setLeft('import')}>
+                <Upload size={17} aria-hidden />选择文件导入
               </button>
-            )}
-          </SelectionToolbar>
-          <div className="icon-workspace">
-            <IconGrid icons={project.icons} selected={selected} onSelect={setSelected}
-              activeMarkSetId={project.activeMarkSetId} onMark={onEdit && mark}
-              comparing={comparing} currentButton={currentButton} onRename={onEdit && (icon => setRenaming(icon.id))} />
-            {current && (
-              <section className="icon-details" aria-label="图标详情">
+            </div>
+          ) : (
+            <>
+              <SelectionToolbar count={project.icons.length} selection={selection}>
+                {selection.length > 0 && (
+                  <button className="lib-action" onClick={() => setSelected(new Set())}>
+                    <X size={14} aria-hidden />清空选区
+                  </button>
+                )}
+              </SelectionToolbar>
+              <div className="icon-workspace">
+                <IconGrid icons={project.icons} selected={selected} onSelect={setSelected}
+                  activeMarkSetId={project.activeMarkSetId} onMark={onEdit && mark}
+                  comparing={comparing} currentButton={currentButton} onRename={onEdit && (icon => { setRight(undefined); setRenaming(icon.id) })} />
+              </div>
+            </>
+          )}
+        </div>
+        {right === 'history' ? (
+          <HistoryPanel project={project} onEdit={onEdit}
+            onClose={() => { setRight(undefined); historyButton.current?.focus() }} />
+        ) : current && (
+          <section className="panel right-panel icon-details" aria-label={right ? '图标预览' : '图标详情'}
+            onKeyDown={event => { if (event.key === 'Escape' && right) setRight(undefined) }}>
+            <div className="import-title">
+              <strong>{right ? '图标预览' : '图标详情'}</strong>
+              <button aria-label={right ? '收起预览' : '图标预览'} aria-expanded={!!right}
+                title={right ? '收起预览' : '图标预览'} onClick={() => setRight(right ? undefined : 'preview')}>
+                {right ? <X size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+              </button>
+            </div>
+            {right ? (
+              <div className="icon-sizes">
+                <img src={svgImage(current.svg)} alt={current.name} width={160} height={160} />
+                <h3 title={current.name}>{current.name}</h3>
+                {[16, 24, 32, 48, 64].map(size => (
+                  <div key={size}><img src={svgImage(current.svg)} alt="" width={size} height={size} /><span>{size} px</span></div>
+                ))}
+              </div>
+            ) : (
+              <>
                 <img src={svgImage(current.svg)} alt={current.name} width={72} height={72} />
                 <div>
                   {renaming === current.id && onEdit ? (
@@ -215,15 +282,12 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
                     <Trash2 size={16} aria-hidden />
                   </button>
                 </div>
-              </section>
+              </>
             )}
-          </div>
-        </>
-      )}
-      {(dialog === 'import' || Array.isArray(dialog)) && (
-        <ImportDialog icons={project.icons} initialFiles={Array.isArray(dialog) ? dialog : undefined}
-          onCancel={() => setDialog(undefined)} onAdopt={adopt} />
-      )}
+          </section>
+        )}
+        {children}
+      </div>
       {dialog === 'replace' && current && (
         <ImportDialog icons={project.icons} target={current} onCancel={() => setDialog(undefined)}
           onAdopt={([item]) => { if ('svg' in item) update({ svg: item.svg }) }} />
