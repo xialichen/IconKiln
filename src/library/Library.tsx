@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Check, Copy, Download, Eye, Flag, Layers, ListChecks, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { Check, Download, Eye, Flag, Layers, ListChecks, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { ExportSvg, useExportScope } from '../export/ExportSvg'
+import { QuickDownload } from '../export/QuickDownload'
 import { changeIcon, updateIcon, type Icon, type IconChange, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { applyImport, type ImportItem, type ImportReportItem } from './addIcon'
@@ -12,6 +13,7 @@ import { HistoryControls, HistoryPanel } from './HistoryControls'
 import { ImportDialog, ImportReport } from './ImportDialog'
 import { LibrarySearch, useLibrarySearch } from './LibrarySearch'
 import { MarkSetPicker } from './MarkSetPicker'
+import { QuickCopy } from './QuickCopy'
 import { SourceEditor, type SourceSession } from './SourceEditor'
 import { useFileDrop } from './useFileDrop'
 import './library.css'
@@ -91,37 +93,6 @@ function RenameIcon({ name, icons, onRename, onClose }: {
   )
 }
 
-function CopySvg({ svg }: { svg: string }) {
-  const [status, setStatus] = useState<'idle' | 'copied' | 'manual'>('idle')
-  useEffect(() => {
-    if (status !== 'copied') return
-    const timer = setTimeout(() => setStatus('idle'), 2000)
-    return () => clearTimeout(timer)
-  }, [status])
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(svg)
-      setStatus('copied')
-    } catch {
-      setStatus('manual')
-    }
-  }
-
-  return (
-    <div className="copy-svg" aria-live="polite">
-      {status === 'manual' && (
-        <label>无法写入剪贴板，请手动复制
-          <textarea readOnly value={svg} aria-label="库内 SVG" onFocus={event => event.target.select()} />
-        </label>
-      )}
-      <button className="lib-action" onClick={copy}>
-        {status === 'copied' ? <><Check size={16} aria-hidden />已复制</> : <><Copy size={16} aria-hidden />复制 SVG</>}
-      </button>
-    </div>
-  )
-}
-
 interface LibraryProps {
   sourceSession: SourceSession
   project: Project
@@ -153,7 +124,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
   const [renaming, setRenaming] = useState<string>()
   const search = useLibrarySearch(project, selected)
   const { query, setQuery, matches, locate, back, renamed } = search
-  const selection = project.icons.filter(icon => selected.has(icon.id))
+  const selection = scope.ranges.selected
   const markedCount = selection.filter(icon => icon.markSetIds.includes(project.activeMarkSetId)).length
   const allMarked = selection.length > 0 && selection.length === markedCount
   const panelHasPicker = left === 'batch' || left === 'export'
@@ -165,9 +136,9 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
   if (!current && right === 'preview') setRight(undefined)
 
   const selectMatches = query.trim() && (
-    <button className="lib-action" disabled={!matches.length}
+    <button className="lib-action" aria-label="选中搜索结果" title="选中搜索结果" disabled={!matches.length}
       onClick={() => setSelected(new Set(matches.map(icon => icon.id)))}>
-      <ListChecks size={15} aria-hidden />选中搜索结果
+      <ListChecks size={15} aria-hidden /><span className="selection-label">选中搜索结果</span>
     </button>
   )
 
@@ -278,17 +249,19 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
             <>
               <SelectionToolbar matches={matches} selection={selection} onShowSelection={() => setQuery(':selected')}>
                 {selectMatches}
+                <QuickCopy selection={selection} />
+                <QuickDownload selection={selection} />
                 <div className="selection-marks">
                   <button className="lib-action" aria-label={markAction} title={markAction + ' · ' + scope.markSet.name}
                     disabled={!onEdit || !selection.length} onClick={() => mark(selected, !allMarked)}>
                     <Flag size={16} fill={allMarked ? 'currentColor' : 'none'} aria-hidden />
-                    {panelHasPicker && markAction}
+                    {panelHasPicker && <span className="selection-label">{markAction}</span>}
                   </button>
                   {!panelHasPicker && <MarkSetPicker compact project={project} onEdit={onEdit} />}
                 </div>
                 {selection.length > 0 && (
-                  <button className="lib-action" onClick={() => setSelected(new Set())}>
-                    <X size={14} aria-hidden />清空选区
+                  <button className="lib-action" aria-label="清空选区" title="清空选区" onClick={() => setSelected(new Set())}>
+                    <X size={14} aria-hidden /><span className="selection-label">清空选区</span>
                   </button>
                 )}
                 <button className="lib-action remove-icon" aria-label="删除图标" title="删除图标"
@@ -353,7 +326,6 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
                   )}
                 </div>
                 <div className="icon-actions">
-                  <CopySvg key={current.id} svg={current.svg} />
                   <button className="lib-action generation" title="从这枚图标开始一组新候选" disabled={!onEdit} onClick={() => onModify(current)}>
                     <Sparkles size={16} aria-hidden />AI 修改
                   </button>

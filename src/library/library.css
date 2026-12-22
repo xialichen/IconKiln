@@ -96,7 +96,7 @@
 }
 .library-body > .left-panel { grid-area: left }
 .library-body > .right-panel { grid-area: right }
-.library-center { grid-area: center }
+.library-center { grid-area: center; container-type: inline-size }
 .library-center { display: flex; flex-flow: column; min-width: 0; min-height: 0; flex: 1 }
 .library-body .panel {
   position: static;
@@ -149,13 +149,43 @@
   font-variant-numeric: tabular-nums;
 }
 .selection-toolbar > div:first-child {
-  margin-right: auto;
+  flex: 1 0 min(11em, 100%);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .selection-toolbar strong { color: var(--ink); font-weight: 600 }
 .selection-toolbar .lib-action { min-height: 32px; padding: 5px 10px; gap: 4px }
+@container (max-width: 800px) {
+  .selection-toolbar { gap: 6px; padding-inline: 10px }
+  .selection-toolbar .lib-action { padding-inline: 7px }
+}
+@container (max-width: 650px) {
+  .selection-toolbar .selection-label { display: none }
+}
+.quick-copy { display: flex; position: relative }
+.quick-copy .lib-action { border-radius: 8px 0 0 8px; border-right: 0; padding-inline: 8px }
+.quick-copy select {
+  field-sizing: content;
+  padding-inline: 6px;
+  color: var(--ink);
+  background: white;
+  border: 1px solid #d9d9d7;
+  border-radius: 0 8px 8px 0;
+  cursor: pointer;
+}
+.quick-copy select:hover { background: #f6f6f5 }
+.quick-copy [role=status] {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: white;
+}
 .selection-box {
   position: absolute;
   z-index: 1;
@@ -287,11 +317,8 @@
 #rename-error, #batch-rename-error { color: #b43724; font-size: 13px; margin-bottom: 4px }
 .icon-details span, .import-svg p { color: var(--muted); font-size: 13px }
 .icon-details code { color: var(--ink); padding-left: 6px }
-.icon-actions, .copy-svg { display: flex; align-items: center; flex-wrap: wrap; gap: 10px }
-.icon-actions { gap: 8px }
+.icon-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
 .icon-actions .lib-action { min-height: 32px; padding: 5px 9px; font-size: 13px }
-.copy-svg label { color: var(--muted); font-size: 13px }
-.copy-svg textarea { display: block; font-family: Consolas, monospace; width: 100% }
 .icon-details > img, .icon-sizes > img, .icon-preview {
   flex: none;
   border: 1px solid var(--line);
@@ -497,4 +524,4 @@
 .batch-panel p[aria-live] { font-size: 16px; font-weight: 600; color: var(--ink) }
 .batch-selection { display: grid; gap: 6px; margin: 10px 0 }
 .batch-selection .lib-action { justify-content: start; font-size: 13px }
-.batch-selection span { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums }
+.batch-selection span:not(.selection-label) { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums }

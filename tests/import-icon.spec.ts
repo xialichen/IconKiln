@@ -150,17 +150,20 @@ test('限制输入和绘制开销，超限后可以继续导入', async ({ page 
   await expect(page.getByText('U+F001')).toBeVisible()
 })
 
-test('详情复制库内 SVG，独立文件和隔离页面的渲染与预览一致', async ({ page }, info) => {
+test('选区工具栏复制库内 SVG，独立文件和隔离页面的渲染与预览一致', async ({ page }, info) => {
   // 详情宽度随视口变化。取整像素布局，便于用相同尺寸的独立页面逐像素比对。
   await page.setViewportSize({ width: 1500, height: 900 })
   await isolateClipboard(page)
   await page.goto('/')
   const dialog = await paste(page, home, 'home')
   await dialog.getByRole('button', { name: '确认入库' }).click()
+  const toolbar = page.getByRole('toolbar', { name: '选区' })
+  const copy = toolbar.getByRole('button', { name: '复制 SVG' })
+  await expect(copy).toBeDisabled()
   await page.getByRole('button', { name: '查看 home' }).click()
   const details = page.getByRole('region', { name: '图标详情' })
-  await details.getByRole('button', { name: '复制 SVG' }).click({ timeout: 3000 })
-  await expect(details.getByText('已复制')).toBeVisible()
+  await copy.click({ timeout: 3000 })
+  await expect(toolbar.getByText('已复制')).toBeVisible()
   const svg = await page.evaluate(() => navigator.clipboard.readText())
   const standalone = info.outputPath('home.svg')
   const inline = info.outputPath('example.html')
