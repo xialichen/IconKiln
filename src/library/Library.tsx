@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Check, Copy, LayoutGrid, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { Check, Copy, LayoutGrid, ListChecks, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { ExportSvg } from '../export/ExportSvg'
 import { updateIcon, type Icon, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
@@ -7,6 +7,7 @@ import { applyImport, type ImportItem } from './addIcon'
 import { IconGrid, SelectionToolbar } from './IconGrid'
 import { HistoryControls } from './HistoryControls'
 import { ImportDialog, ImportReport } from './ImportDialog'
+import { LibrarySearch, searchIcons } from './LibrarySearch'
 import { SourceEditor } from './SourceEditor'
 import { useFileDrop } from './useFileDrop'
 import './library.css'
@@ -118,6 +119,9 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
   const firstClick = useRef<HTMLButtonElement | null>(null)
   const currentButton = useRef<HTMLButtonElement>(null)
   const [renaming, setRenaming] = useState<string>()
+  const [query, setQuery] = useState('')
+  const [dragStartSelection, setDragStartSelection] = useState<Set<string>>()
+  const matches = searchIcons(project, query, dragStartSelection ?? selected)
   const selection = project.icons.filter(icon => selected.has(icon.id))
   const current = selection.length === 1 ? selection[0] : undefined
   const importButton = (
@@ -173,6 +177,7 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
         <HistoryControls project={project} onEdit={onEdit} />
         {project.icons.length > 0 && importButton}
         {generation}
+        <LibrarySearch query={query} onChange={setQuery} />
         <ExportSvg project={project} selected={selected} onEdit={onEdit} />
       </div>
       {report && <ImportReport plan={report} onDismiss={() => setReport(undefined)} />}
@@ -185,7 +190,13 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
         </div>
       ) : (
         <>
-          <SelectionToolbar count={project.icons.length} selection={selection}>
+          <SelectionToolbar matches={matches} selection={selection} onShowSelection={() => setQuery(':selected')}>
+            {query.trim() && (
+              <button className="lib-action" disabled={!matches.length}
+                onClick={() => setSelected(new Set(matches.map(icon => icon.id)))}>
+                <ListChecks size={15} aria-hidden />选中搜索结果
+              </button>
+            )}
             {selection.length > 0 && (
               <button className="lib-action" onClick={() => setSelected(new Set())}>
                 <X size={14} aria-hidden />清空选区
@@ -193,7 +204,8 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
             )}
           </SelectionToolbar>
           <div className="icon-workspace">
-            <IconGrid icons={project.icons} selected={selected} onSelect={setSelected}
+            <IconGrid icons={matches} selected={selected} onSelect={setSelected}
+              onDragChange={dragging => setDragStartSelection(dragging ? selected : undefined)}
               activeMarkSetId={project.activeMarkSetId} onMark={onEdit && mark}
               comparing={comparing} currentButton={currentButton} onRename={onEdit && (icon => setRenaming(icon.id))} />
             {current && (

@@ -13,9 +13,10 @@ function button(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true })
 }
 
-async function openEditor(page: Page) {
+async function openEditor(page: Page, query?: string) {
   await page.goto('/')
   await pasteSvg(page, 'home', home)
+  if (query) await page.getByRole('searchbox', { name: '搜索图标' }).fill(query)
   await button(page, '查看 home').dblclick()
   const editor = page.getByRole('dialog', { name: /编辑.*home/ })
   const source = editor.getByRole('textbox', { name: 'SVG 源码' })
@@ -23,9 +24,9 @@ async function openEditor(page: Page) {
   return { editor, source, replace: button(page, '确认替换') }
 }
 
-test('双击预填库内 SVG，Esc 退出后保留当前选择和焦点', async ({ page }) => {
+test('双击预填库内 SVG，Esc 退出后保留搜索、当前选择和焦点', async ({ page }) => {
   await isolateClipboard(page)
-  const { editor, source, replace } = await openEditor(page)
+  const { editor, source, replace } = await openEditor(page, 'hom')
   const text = await source.inputValue()
   expect(text).toContain('stroke-width="2"')
   await expect(replace).toBeDisabled()
@@ -34,6 +35,7 @@ test('双击预填库内 SVG，Esc 退出后保留当前选择和焦点', async 
   const tile = button(page, '查看 home')
   await expect(tile).toHaveAttribute('aria-pressed', 'true')
   await expect(tile).toBeFocused()
+  await expect(page.getByRole('searchbox', { name: '搜索图标' })).toHaveValue('hom')
   await button(page, '复制 SVG').click()
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text)
 })

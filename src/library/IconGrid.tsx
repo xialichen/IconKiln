@@ -1,30 +1,35 @@
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
-import { Flag } from 'lucide-react'
+import { Flag, SearchX } from 'lucide-react'
 import type { Icon } from '../projects/project'
 import { svgImage } from '../svg/check'
 
-export function SelectionToolbar({ count, selection, children }: {
-  count: number
+export function SelectionToolbar({ matches, selection, onShowSelection, children }: {
+  matches: Icon[]
   selection: Icon[]
+  onShowSelection: () => void
   children?: ReactNode
 }) {
-  const name = selection.length === 1 ? selection[0].name : undefined
+  const single = selection.length === 1 ? selection[0] : undefined
+  const name = single && matches.some(icon => icon.id === single.id) ? single.name : undefined
   return (
     <div role="toolbar" aria-label="选区" className="selection-toolbar">
       <div aria-live="polite">
-        匹配 {count}
-        {selection.length > 0 && <> · <strong title={name}>{name ?? '已选 ' + selection.length}</strong></>}
+        匹配 {matches.length}
+        {selection.length > 0 && <> · {name ? <strong title={name}>{name}</strong> : (
+          <button className="show-selection" title="查看已选图标" onClick={onShowSelection}>已选 {selection.length}</button>
+        )}</>}
       </div>
       {children}
     </div>
   )
 }
 
-export function IconGrid({ icons, activeMarkSetId, selected, onSelect, onMark, onRename, currentButton, comparing }: {
+export function IconGrid({ icons, activeMarkSetId, selected, onSelect, onDragChange, onMark, onRename, currentButton, comparing }: {
   icons: Icon[]
   activeMarkSetId: string
   selected: Set<string>
   onSelect: (ids: Set<string>) => void
+  onDragChange: (dragging: boolean) => void
   onMark?: (icon: Icon) => void
   currentButton: RefObject<HTMLButtonElement | null>
   onRename?: (icon: Icon) => void
@@ -41,7 +46,7 @@ export function IconGrid({ icons, activeMarkSetId, selected, onSelect, onMark, o
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
     dragged.current = false
-    if (event.button !== 0 || !event.isPrimary || event.pointerType === 'touch') return
+    if (!icons.length || event.button !== 0 || !event.isPrimary || event.pointerType === 'touch') return
     const button = (event.target as Element).closest('button')
     if (button?.classList.contains('icon-mark')) return
     const { currentTarget: grid, clientX: x, clientY: y, pointerId } = event
@@ -57,9 +62,12 @@ export function IconGrid({ icons, activeMarkSetId, selected, onSelect, onMark, o
     const width = Math.abs(x - start.x)
     const height = Math.abs(y - start.y)
     if (!dragged.current && Math.max(width, height) < 4) return
-    // 单枚详情会随选区开合，拖动结束前固定网格宽度，避免图标在指针下换行。
+    // 拖动时选区实时变化，松手前固定网格宽度和 :selected 的筛选范围。
     const origin = grid.getBoundingClientRect()
-    if (!dragged.current) grid.style.width = origin.width + 'px'
+    if (!dragged.current) {
+      grid.style.width = origin.width + 'px'
+      onDragChange(true)
+    }
     dragged.current = true
     const left = Math.min(x, start.x)
     const top = Math.min(y, start.y)
@@ -79,6 +87,7 @@ export function IconGrid({ icons, activeMarkSetId, selected, onSelect, onMark, o
   }
 
   function endDrag() {
+    if (dragged.current) onDragChange(false)
     drag.current = null
     if (box.current) box.current.hidden = true
     if (grid.current) grid.current.style.width = ''
@@ -113,9 +122,12 @@ export function IconGrid({ icons, activeMarkSetId, selected, onSelect, onMark, o
     <div ref={grid} className="icon-grid" onPointerDown={startDrag} onPointerMove={moveDrag}
       onLostPointerCapture={endDrag} onClickCapture={event => {
         if (dragged.current && event.detail) event.stopPropagation()
-        else if (event.target === event.currentTarget) onSelect(new Set())
+        else if (icons.length && event.target === event.currentTarget) onSelect(new Set())
       }}>
       <div ref={box} className="selection-box" hidden />
+      {!icons.length && (
+        <p className="no-search-results"><SearchX size={26} aria-hidden />没有匹配的图标</p>
+      )}
       {icons.map((icon, index) => {
         const marked = icon.markSetIds.includes(activeMarkSetId)
         return (
