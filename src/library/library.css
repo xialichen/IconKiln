@@ -39,6 +39,7 @@
   border-color: #f3af91;
 }
 .library-tools .export-toggle { margin-right: auto }
+.library-tools .library-search { min-height: 34px; font-size: 13px }
 .library-tools .grid-view > button { border-color: transparent }
 .grid-view { position: relative }
 .grid-view [role=group] {
@@ -67,9 +68,22 @@
 .grid-view [aria-pressed=true] { color: #a3390f }
 .grid-view [aria-pressed=true] svg:last-child { margin-left: auto }
 @media (max-width: 1080px) {
+  .library .library-tools { gap: 5px }
+  .library-tools .export-set { max-width: 5em }
+  .library-tools .library-search { width: 142px }
+  .library-tools .history-controls button { width: 30px }
   .library-tools .lib-action { padding-inline: 8px; gap: 5px }
   .library-tools .count { margin-right: 0 }
   .library-tools .grid-view svg:last-child { display: none }
+}
+@media (max-width: 950px) {
+  .grid-view { margin-left: auto }
+  .library-tools .library-search { flex: 1 1 112px }
+  .library-tools .lib-action:not(.primary) svg { display: none }
+  .library-tools .export-set { max-width: 4em }
+}
+@media (min-width: 791px) and (max-width: 870px) {
+  .library-tools h2 { display: none }
 }
 
 .library-body {

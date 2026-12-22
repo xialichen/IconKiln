@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, Copy, Download, Eye, Layers, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { Check, Copy, Download, Eye, Layers, ListChecks, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { ExportSvg, useExportScope } from '../export/ExportSvg'
 import { updateIcon, type Icon, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
@@ -9,6 +9,7 @@ import { IconGrid, SelectionToolbar } from './IconGrid'
 import { GridView, type Density } from './GridView'
 import { HistoryControls, HistoryPanel } from './HistoryControls'
 import { ImportDialog, ImportReport } from './ImportDialog'
+import { LibrarySearch, searchIcons } from './LibrarySearch'
 import { useFileDrop } from './useFileDrop'
 import './library.css'
 
@@ -127,10 +128,20 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
   const historyButton = useRef<HTMLButtonElement>(null)
   const currentButton = useRef<HTMLButtonElement>(null)
   const [renaming, setRenaming] = useState<string>()
+  const [query, setQuery] = useState('')
+  const [dragStartSelection, setDragStartSelection] = useState<Set<string>>()
+  const matches = searchIcons(project, query, dragStartSelection ?? selected)
   const selection = project.icons.filter(icon => selected.has(icon.id))
   const current = selection.length === 1 ? selection[0] : undefined
 
   if (!current && right === 'preview') setRight(undefined)
+
+  const selectMatches = query.trim() && (
+    <button className="lib-action" disabled={!matches.length}
+      onClick={() => setSelected(new Set(matches.map(icon => icon.id)))}>
+      <ListChecks size={15} aria-hidden />选中搜索结果
+    </button>
+  )
 
   function closeImport() {
     setLeft(undefined)
@@ -185,6 +196,7 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
           {scope.setName && <span className="export-set" title={scope.setName}>{scope.setName}</span>}
           <span>{scope.label}</span>
         </button>
+        <LibrarySearch query={query} onChange={setQuery} />
         <HistoryControls ref={historyButton} project={project} onEdit={onEdit} open={right === 'history'}
           onToggle={() => setRight(right === 'history' ? undefined : 'history')} />
         <GridView value={density} onChange={setDensity} />
@@ -195,7 +207,7 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
             onCancel={closeImport} onAdopt={adopt} />
         )}
         {left === 'batch' && (
-          <BatchPanel project={project} selection={selection} onSelect={setSelected}
+          <BatchPanel project={project} selection={selection} onSelect={setSelected} selectMatches={selectMatches}
             onClose={() => { setLeft(undefined); batchButton.current?.focus() }} />
         )}
         <ExportSvg project={project} scope={scope} open={left === 'export'} onEdit={onEdit}
@@ -213,7 +225,8 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
             </div>
           ) : (
             <>
-              <SelectionToolbar count={project.icons.length} selection={selection}>
+              <SelectionToolbar matches={matches} selection={selection} onShowSelection={() => setQuery(':selected')}>
+                {selectMatches}
                 {selection.length > 0 && (
                   <button className="lib-action" onClick={() => setSelected(new Set())}>
                     <X size={14} aria-hidden />清空选区
@@ -221,7 +234,8 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
                 )}
               </SelectionToolbar>
               <div className="icon-workspace">
-                <IconGrid icons={project.icons} selected={selected} onSelect={setSelected}
+                <IconGrid icons={matches} selected={selected} onSelect={setSelected}
+                  onDragChange={dragging => setDragStartSelection(dragging ? selected : undefined)}
                   activeMarkSetId={project.activeMarkSetId} onMark={onEdit && mark}
                   comparing={comparing} currentButton={currentButton} onRename={onEdit && (icon => { setRight(undefined); setRenaming(icon.id) })} />
               </div>

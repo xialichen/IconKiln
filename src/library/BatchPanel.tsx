@@ -1,9 +1,11 @@
+import type { ReactNode } from 'react'
 import { Flag, Layers, X } from 'lucide-react'
 import type { Icon, Project } from '../projects/project'
 
-export function BatchPanel({ project, selection, onSelect, onClose }: {
+export function BatchPanel({ project, selection, selectMatches, onSelect, onClose }: {
   project: Project
   selection: Icon[]
+  selectMatches: ReactNode
   onSelect: (ids: Set<string>) => void
   onClose: () => void
 }) {
@@ -22,6 +24,7 @@ export function BatchPanel({ project, selection, onSelect, onClose }: {
         <button className="lib-action" disabled={!icons.length} onClick={() => onSelect(new Set(icons.map(icon => icon.id)))}>
           <Layers size={16} aria-hidden />选中全部 <span>{icons.length}</span>
         </button>
+        {selectMatches}
         <button className="lib-action" disabled={!marked.length} onClick={() => onSelect(new Set(marked.map(icon => icon.id)))}>
           <Flag size={16} aria-hidden />选中已标记 <span>{marked.length}</span>
         </button>
