@@ -1,0 +1,14 @@
+.import-svg.source-editor { width: min(660px, 94vw); max-height: 94dvh }
+.source-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.source-comparison figure { margin: 0; text-align: center }
+.source-comparison figcaption { color: var(--muted); font-size: 13px; margin-top: 6px }
+.source-comparison .icon-preview { width: 100%; height: clamp(108px, 22dvh, 168px) }
+.source-comparison img { width: min(100%, 112px); height: clamp(72px, 14dvh, 112px); object-fit: contain }
+.source-editor textarea { line-height: 1.6; tab-size: 2; font-size: 14px; max-height: 32dvh }
+.source-editor #source-message { margin-top: 8px }
+.source-editor textarea[aria-invalid=true] { border-color: #b43724; outline-color: #f5baaa }

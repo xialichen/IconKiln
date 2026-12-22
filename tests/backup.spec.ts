@@ -297,6 +297,7 @@ test('恢复 v2 后保留当前标记集和各步整理信息，只交付当前�
   await expect(button(clean, '标记 home')).toHaveAttribute('aria-pressed', 'false')
   await expect(button(clean, '标记 mail')).toHaveAttribute('aria-pressed', 'true')
   await expect(clean.getByRole('button', { name: /导出设置/ })).toContainText('内部后台')
+  await openExport(clean)
   const pending = clean.waitForEvent('download')
   await button(clean, '导出 SVG ZIP').click()
   const path = test.info().outputPath('admin.zip')

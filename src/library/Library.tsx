@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Check, Copy, Download, Eye, Layers, ListChecks, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { ExportSvg, useExportScope } from '../export/ExportSvg'
 import { updateIcon, type Icon, type Project } from '../projects/project'
@@ -10,6 +10,7 @@ import { GridView, type Density } from './GridView'
 import { HistoryControls, HistoryPanel } from './HistoryControls'
 import { ImportDialog, ImportReport } from './ImportDialog'
 import { LibrarySearch, searchIcons } from './LibrarySearch'
+import { SourceEditor } from './SourceEditor'
 import { useFileDrop } from './useFileDrop'
 import './library.css'
 
@@ -114,6 +115,8 @@ interface LibraryProps {
 }
 
 export function Library({ project, onEdit, selected, setSelected, generation, comparing, onModify, children }: LibraryProps) {
+  const [sourceTarget, setSourceTarget] = useState<Icon>()
+  const firstClick = useRef<HTMLButtonElement | null>(null)
   const [density, setDensity] = useState<Density>('normal')
   const [dialog, setDialog] = useState<'replace' | 'delete'>()
   const [left, setLeft] = useState<'import' | 'batch' | 'export' | File[]>()
@@ -122,7 +125,7 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
   const batchButton = useRef<HTMLButtonElement>(null)
   const exportButton = useRef<HTMLButtonElement>(null)
   const scope = useExportScope(project, selected)
-  const drop = useFileDrop(files => { if (onEdit && !dialog) setLeft(files) })
+  const drop = useFileDrop(files => { if (onEdit && !dialog && !sourceTarget) setLeft(files) })
   const [report, setReport] = useState<ImportItem[]>()
   const [right, setRight] = useState<'history' | 'preview'>()
   const historyButton = useRef<HTMLButtonElement>(null)
@@ -146,6 +149,17 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
   function closeImport() {
     setLeft(undefined)
     importButton.current?.focus()
+  }
+
+  // 单击展开详情会使网格换行。第二击可能落在别的图标或操作上，仍按第一击的身份编辑。
+  function openSource(event: MouseEvent<HTMLElement>) {
+    const first = firstClick.current
+    firstClick.current = event.detail === 1 ? (event.target as Element).closest('button') : null
+    if (event.detail !== 2 || !first || first !== currentButton.current || !current || !onEdit) return
+    event.stopPropagation()
+    event.preventDefault()
+    first.focus({ preventScroll: true })
+    setSourceTarget(current)
   }
 
   function adopt(plan: ImportItem[]) {
@@ -176,7 +190,8 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
   }
 
   return (
-    <section {...drop} className="library" data-density={density} data-comparing={comparing || undefined} aria-label="图标库">
+    <section {...drop} onClickCapture={openSource} className="library" data-density={density}
+      data-comparing={comparing || undefined} aria-label="图标库">
       <div className="library-tools">
         <h2>图标库</h2>
         <span className="count">{project.icons.length} 枚图标</span>
@@ -302,6 +317,10 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
         )}
         {children}
       </div>
+      {sourceTarget && (
+        <SourceEditor original={sourceTarget} onClose={() => setSourceTarget(undefined)}
+          onReplace={onEdit && current?.id === sourceTarget.id ? svg => update({ svg }) : undefined} />
+      )}
       {dialog === 'replace' && current && (
         <ImportDialog icons={project.icons} target={current} onCancel={() => setDialog(undefined)}
           onAdopt={([item]) => { if ('svg' in item) update({ svg: item.svg }) }} />

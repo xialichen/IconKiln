@@ -308,7 +308,7 @@
 
 @media (min-width: 791px) {
   .library[data-comparing] .library-body {
-    grid-template-columns: auto minmax(0, 1fr) clamp(356px, 36vw, 520px);
+    grid-template-columns: auto minmax(0, 1fr) clamp(394px, 36vw, 520px);
     grid-template-rows: minmax(0, 1fr) auto;
     grid-template-areas: "left center compare" "left right compare";
   }
