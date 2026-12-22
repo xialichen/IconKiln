@@ -96,7 +96,7 @@
 }
 .library-body > .left-panel { grid-area: left }
 .library-body > .right-panel { grid-area: right }
-.library-center { grid-area: center }
+.library-center { grid-area: center; container-type: inline-size }
 .library-center { display: flex; flex-flow: column; min-width: 0; min-height: 0; flex: 1 }
 .library-body .panel {
   position: static;
@@ -149,13 +149,20 @@
   font-variant-numeric: tabular-nums;
 }
 .selection-toolbar > div:first-child {
-  margin-right: auto;
+  flex: 1 0 min(11em, 100%);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .selection-toolbar strong { color: var(--ink); font-weight: 600 }
 .selection-toolbar .lib-action { min-height: 32px; padding: 5px 10px; gap: 4px }
+@container (max-width: 800px) {
+  .selection-toolbar { gap: 6px; padding-inline: 10px }
+  .selection-toolbar .lib-action { padding-inline: 7px }
+}
+@container (max-width: 650px) {
+  .selection-toolbar .selection-label { display: none }
+}
 .selection-box {
   position: absolute;
   z-index: 1;
@@ -456,4 +463,4 @@
 .batch-panel [aria-live] { font-size: 16px; font-weight: 600; color: var(--ink) }
 .batch-selection { display: grid; gap: 8px; margin: 14px 0 }
 .batch-selection .lib-action { justify-content: start; font-size: 13px }
-.batch-selection span { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums }
+.batch-selection span:not(.selection-label) { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums }

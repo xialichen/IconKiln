@@ -70,6 +70,11 @@
   font-size: 13px;
 }
 .export-caution { color: #905509 }
+.selection-toolbar .export-warning { order: 1; flex-basis: 100%; margin-top: 0 }
+@media (prefers-reduced-motion: no-preference) {
+  .download-spinner { animation: download-spin .8s linear infinite }
+}
+@keyframes download-spin { to { transform: rotate(1turn) } }
 .font-tools {
   flex-basis: 100%;
   min-width: 0;
