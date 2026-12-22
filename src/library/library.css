@@ -154,6 +154,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.selection-toolbar form { max-width: 100% }
 .selection-toolbar strong { color: var(--ink); font-weight: 600 }
 .selection-toolbar .lib-action { min-height: 32px; padding: 5px 10px; gap: 4px }
 @container (max-width: 800px) {
@@ -315,7 +316,7 @@
 .icon-name button:disabled { cursor: default; opacity: .45 }
 .icon-name input[aria-invalid=true] { border-color: #b43724; outline-color: #f5baaa }
 #rename-error { color: #b43724; font-size: 13px; margin-bottom: 4px }
-.icon-details span, .import-svg p { color: var(--muted); font-size: 13px }
+.icon-details span:not(.selection-label), .import-svg p { color: var(--muted); font-size: 13px }
 .icon-details code { color: var(--ink); padding-left: 6px }
 .icon-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
 .icon-actions .lib-action { min-height: 32px; padding: 5px 9px; font-size: 13px }
@@ -336,26 +337,14 @@
 @media (min-width: 791px) {
   .library[data-comparing] .library-body {
     grid-template-columns: auto minmax(0, 1fr) clamp(394px, 36vw, 520px);
-    grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-areas: "left center compare" "left right compare";
+    grid-template-areas: "left center compare";
   }
-  .library[data-comparing] .right-panel {
-    width: auto;
-    border-left: 0;
-    border-top: 1px solid var(--line);
-    max-height: 30dvh;
-    padding: 12px;
-  }
-  .library[data-comparing] .icon-details { flex-flow: row wrap; align-items: center; gap: 10px }
-  .library[data-comparing] .icon-details .import-title { display: none }
-  .library[data-comparing] .icon-details > img { width: 56px; height: 56px; padding: 8px }
-  .library[data-comparing] .icon-details > img + div { max-width: calc(100% - 66px) }
 }
 @media (min-width: 791px) and (max-width: 1050px) {
   .library[data-comparing] .library-body:has(.left-panel:not([hidden])) {
     grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas: "left center" "left right" "left compare";
-    grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: "left center" "left compare";
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 @media (max-width: 790px) {

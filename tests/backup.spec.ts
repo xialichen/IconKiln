@@ -39,6 +39,7 @@ test('单个项目下载 v2 备份，明确记录当前图标和历史，排除�
   await add(page, ['home', 'mail'])
   await button(page, '标记 home').click()
   await button(page, '查看 mail').click()
+  await button(page, '生成图标').click()
   await button(page, '连接模型').click()
   await page.getByLabel('服务地址').fill('https://private.example/v1')
   await page.getByLabel('模型名').fill('private-model')
