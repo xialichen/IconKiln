@@ -53,3 +53,18 @@ export function iconFiles(count = 1000) {
     name: name + '.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(source),
   }))
 }
+
+// 工作台样本沿用常规样本的顺序和容量，以四个方向替换第一组图表。
+export function workbenchFiles(count = 1000) {
+  const files = iconFiles(count)
+  const arrows = [
+    ['left', 'M5 50L45 10V40H95V60H45V90Z'],
+    ['right', 'M95 50L55 10V40H5V60H55V90Z'],
+    ['up', 'M50 5L10 45H40V95H60V45H90Z'],
+    ['down', 'M50 95L10 55H40V5H60V55H90Z'],
+  ]
+  files.splice(4, 4, ...arrows.map(([name, d]) => ({
+    name: 'arrow-' + name + '.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg('<path d="' + d + '"></path>')),
+  })))
+  return files
+}

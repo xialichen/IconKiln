@@ -65,13 +65,13 @@ async function inspectDemo(page: Page, folder: string, expected: Entry[]) {
   }
 }
 
-export async function checkDelivery(page: Page, path: string, expected: Entry[], kind: 'svg' | 'font' | 'both') {
+export async function checkDelivery(page: Page, path: string, expected: Entry[], kind: 'svg' | 'font' | 'both', filenamePrefix = '') {
   const bytes = await readFile(path)
   const zip = unzipSync(bytes)
   const icons = expected.map(({ name, codepoint, svg }) => {
     const entry = { name, codepoint, svg }
     if (kind === 'font') return entry
-    const file = (kind === 'both' ? 'svg/' : '') + name + '.svg'
+    const file = (kind === 'both' ? 'svg/' : '') + filenamePrefix + name + '.svg'
     expect(strFromU8(zip[file]), file).toEqual(svg)
     return { ...entry, file }
   })
@@ -84,6 +84,7 @@ export async function checkDelivery(page: Page, path: string, expected: Entry[],
   // 只解压由固定样本清单推导出的路径。
   const target = path.slice(0, -4)
   const folder = join(target, prefix)
+  expect(filenamePrefix).toMatch(/^[a-z0-9-]*$/)
   expect(expected.every(entry => /^[a-z0-9-]+$/.test(entry.name))).toBeTruthy()
   await mkdir(target, { recursive: true })
   if (kind === 'both') await mkdir(join(target, 'svg'), { recursive: true })

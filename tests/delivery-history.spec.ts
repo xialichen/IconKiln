@@ -4,26 +4,37 @@ import { cpus, release, tmpdir, totalmem } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium, expect, test, type Locator, type Page } from '@playwright/test'
-import { unzipSync } from 'fflate'
+import { strFromU8, unzipSync } from 'fflate'
 import { checkDelivery, openExport } from './fixtures/delivery'
-import { house, iconFiles, outlineStar } from './fixtures/thousand'
+import { house, iconFiles, outlineStar, workbenchFiles } from './fixtures/thousand'
+import { addTag, setNote } from './fixtures/iconMetadata'
+import { editHome, measure, saveFeedback } from './fixtures/timing'
+import type { BackupFile as Backup } from '../src/projects/backup'
 
-type Icon = { id: string; name: string; svg: string; markSetIds: string[]; tags: string[]; note: string; codepoint: number }
-type Backup = {
-  project: { name: string; sourceId: string; order: number[]; codepoints: Record<number, string>; exportSettings: object }
-  icons: Icon[]
-}
+type Icon = Backup['icons'][number]
 
 const path = (...parts: string[]) => test.info().outputPath(...parts)
-const settings = { scope: 'all', prefix: '', suffix: '', codepointSuffix: false, perIconClass: true }
 const current = (data: Backup) => data.project.order.map(i => data.icons[i])
 
 const build = process.env.ICONKILN_DELIVERY_BUILD
 const handoff = process.env.ICONKILN_HANDOFF
-const files = iconFiles(build || handoff ? 1000 : 12)
+const workbench = !build && !handoff
+const settings = { scope: 'all', prefix: workbench ? 'ui-' : '', suffix: '', codepointSuffix: false, perIconClass: true }
+const full = process.env.ICONKILN_WORKBENCH_SCALE === '1'
+const timed = () => workbench && test.info().config.workers === 1
+const files = workbench ? workbenchFiles(full ? 1000 : 12) : iconFiles()
+const newLeft = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M5 50L45 10V35H95V65H45V90Z"></path></svg>'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const project = (page: Page) => page.getByRole('link', { name: '官网', exact: true })
 const saved = (page: Page) => expect(page.getByText('已保存到本机', { exact: true })).toBeVisible({ timeout: 20_000 })
+const measurements: Record<string, Awaited<ReturnType<typeof measure>>> = {}
+
+async function record(label: string, feedback: Locator | (() => Promise<number>), run: () => Promise<void>, limit?: number) {
+  if (!timed()) return run()
+  const result = await measure(label, typeof feedback === 'function' ? feedback() : feedback, run)
+  measurements[label] = result
+  if (limit) expect.soft(result.ms, label).toBeLessThanOrEqual(limit)
+}
 
 async function visit(profile: string, action: (page: Page) => Promise<void>) {
   const context = await chromium.launchPersistentContext(profile, {
@@ -69,7 +80,8 @@ async function download(page: Page, control: Locator, target: string) {
 async function backup(page: Page, folder: string) {
   const row = page.getByRole('row').filter({ has: project(page) })
   const target = path(folder, 'project.json')
-  await download(page, row.getByRole('button', { name: '下载项目备份' }), target)
+  await record(folder + ' 备份', row.getByText(/正在准备备份|已发起下载/),
+    () => download(page, row.getByRole('button', { name: '下载项目备份' }), target))
   return JSON.parse(await readFile(target, 'utf8')) as Backup
 }
 
@@ -79,11 +91,21 @@ async function list(page: Page) {
 }
 
 async function replaceHome(page: Page, chimney: 1 | 2) {
-  await button(page, '查看 home').click()
-  await button(page, '替换图形').click()
-  await page.getByLabel('SVG 源码').fill(house(chimney))
-  await button(page, '确认替换').click()
-  await saved(page)
+  const home = button(page, '查看 home')
+  const source = page.getByRole('textbox', { name: 'SVG 源码' })
+  if (workbench) {
+    await home.dblclick()
+    await expect(source).toHaveValue(house(chimney === 1 ? 0 : 1))
+  } else {
+    await home.click()
+    await button(page, '替换图形').click()
+  }
+  await source.fill(house(chimney))
+  await expect(button(page, '确认替换')).toBeEnabled()
+  await record('替换 home ' + chimney, page.getByText('保存中…'), async () => {
+    await button(page, '确认替换').click()
+    await saved(page)
+  })
 }
 
 async function add(page: Page, name: string, svg: string) {
@@ -91,13 +113,19 @@ async function add(page: Page, name: string, svg: string) {
   await page.getByLabel('选择文件').setInputFiles({
     name: name + '.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg),
   })
-  await button(page, '确认入库').click()
-  await saved(page)
+  await record('新增 ' + name, () => saveFeedback(page), async () => {
+    await button(page, '确认入库').click()
+    await saved(page)
+  })
 }
 
 async function deliver(page: Page, folder: string) {
   await openExport(page)
-  await button(page, '图标字体').click()
+  await expect(page.getByLabel('文件名前缀')).toHaveValue(settings.prefix)
+  await record(folder + ' 准备字体', page.getByText(/正在准备字体工具/), async () => {
+    await button(page, '图标字体').click()
+    await expect(button(page, '下载字体 ZIP')).toBeEnabled({ timeout: 100_000 })
+  })
   const classes = page.getByLabel('为每枚图标生成 CSS 类')
   if (folder === 'first') {
     await expect(classes).not.toBeChecked()
@@ -105,10 +133,16 @@ async function deliver(page: Page, folder: string) {
   }
   await expect(classes).toBeChecked()
   await saved(page)
-  await download(page, button(page, '导出 SVG ZIP'), path(folder, 'svg.zip'))
-  await expect(button(page, '下载字体 ZIP')).toBeEnabled({ timeout: 100_000 })
-  await download(page, button(page, '下载字体 ZIP'), path(folder, 'font.zip'))
-  await download(page, page.getByRole('button', { name: /下载组合包/ }), path(folder, 'both.zip'))
+  await record(folder + ' SVG', page.getByText(/正在打包/),
+    () => download(page, button(page, '导出 SVG ZIP'), path(folder, 'svg.zip')))
+  const packing = page.getByText('正在生成字体并打包…')
+  await record(folder + ' 字体', packing,
+    () => download(page, button(page, '下载字体 ZIP'), path(folder, 'font.zip')))
+  for (const file of folder === 'first' && timed() ? ['both', 'both-2', 'both-3'] : ['both']) {
+    const combined = page.getByRole('button', { name: /下载组合包/ })
+    await expect(combined).toBeEnabled()
+    await record(folder + ' ' + file, packing, () => download(page, combined, path(folder, file + '.zip')), 30_000)
+  }
   await expect(page.getByRole('alert')).toHaveCount(0)
   await page.screenshot({ path: path(folder, 'export.png') })
   await list(page)
@@ -186,7 +220,8 @@ function verifyGlyphs(print: Print, icons: Icon[], previous?: Print) {
     if (previous) {
       const before = new Map(previous[ext].map(row => [row.codepoint, row.digest]))
       const changed = glyphs.filter(row => row.digest !== before.get(row.codepoint))
-      expect(changed.map(row => row.codepoint), ext).toEqual([0xf001, icons[star].codepoint])
+      expect(changed.map(row => row.codepoint), ext).toEqual(
+        workbench ? [0xf001, 0xf005, icons[star].codepoint] : [0xf001, icons[star].codepoint])
     }
   }
 }
@@ -194,27 +229,95 @@ function verifyGlyphs(print: Print, icons: Icon[], previous?: Print) {
 async function verifyFiles(page: Page, folder: string) {
   const icons = current(await readBackup(folder))
   const records = []
-  for (const kind of ['svg', 'font', 'both'] as const) {
-    const zip = path(folder, kind + '.zip')
-    const checked = await checkDelivery(page, zip, icons, kind)
+  const packs = ['svg', 'font', 'both']
+  if (folder === 'first' && timed()) packs.push('both-2', 'both-3')
+  for (const pack of packs) {
+    const kind = pack === 'svg' || pack === 'font' ? pack : 'both'
+    const zip = path(folder, pack + '.zip')
+    const checked = await checkDelivery(page, zip, icons, kind, settings.prefix)
     // 排除 ZIP 容器时间戳。另一台电脑只需备份，重导后可将此摘要与验收记录核对。
     const files = unzipSync(await readFile(zip))
+    for (const [name, bytes] of Object.entries(files)) {
+      expect(name + '\n' + Buffer.from(bytes).toString(), kind + '/' + name)
+        .not.toMatch(/首页内测|交接前核对烟囱|网站内测|后台内测|markSetIds|activeMarkSetId/)
+    }
     const entries = Object.keys(files).sort().map(name => [name, hash('sha256', files[name])])
     const contentSha256 = hash('sha256', JSON.stringify(entries))
-    records.push({ kind, ...checked, contentSha256 })
+    records.push({ kind: pack, ...checked, contentSha256 })
     if (kind === 'svg') continue
-    const dir = path(folder, kind, kind === 'both' ? 'font' : '')
+    const dir = path(folder, pack, kind === 'both' ? 'font' : '')
     const css = await readFile(join(dir, 'style.css'), 'utf8')
     const classes = Array.from(css.matchAll(/\.icon-([\w-]+)::before\s*{\s*content:\s*"\\([0-9A-F]+)"/g),
       ([, name, hex]) => [name, parseInt(hex, 16)])
     expect(classes).toEqual(icons.map(icon => [icon.name, icon.codepoint]))
     const print = await render(page, dir, icons)
-    await writeFile(path(folder, kind + '-glyphs.json'), JSON.stringify(print))
+    await writeFile(path(folder, pack + '-glyphs.json'), JSON.stringify(print))
     verifyGlyphs(print, icons, folder === 'second' ? await readPrint('first') : undefined)
     if (kind === 'both') expect(print).toEqual(await readPrint(folder))
   }
   const backup = hash('sha256', await readFile(path(folder, 'project.json')))
   await writeFile(path(folder, 'evidence.json'), JSON.stringify({ backup, records }, null, 2))
+}
+
+async function maintainArrows(page: Page) {
+  const search = page.getByRole('searchbox', { name: '搜索图标' })
+  const toolbar = page.getByRole('toolbar', { name: '选区' })
+  const grid = page.getByRole('button', { name: /^查看 / })
+  const arrows = ['down', 'left', 'right', 'up']
+  await search.fill('arrow')
+  await button(page, '选中搜索结果').click()
+  await button(page, '批量操作').click()
+  await expect(page.getByRole('radio', { name: '选中项' })).toBeChecked()
+  await button(page, '按名称排序').click()
+  await expect(grid).toHaveText(arrows.map(name => 'arrow-' + name))
+  await page.getByLabel('查找').fill('arrow-')
+  await button(page, '批量改名 4 枚').click()
+  await expect(toolbar).toContainText('匹配 0 · 已选 4')
+  await button(page, '批量操作').click()
+  await search.fill('down | right | up')
+  await expect(toolbar).toContainText('匹配 3 · 已选 4')
+  await button(page, '删除图标').click()
+  const dialog = page.getByRole('dialog', { name: '删除 4 枚图标？' })
+  await expect(dialog).toContainText('其中 1 枚不在当前搜索结果中')
+  await dialog.getByText('查看删除明细').click()
+  await expect(dialog.getByRole('listitem').filter({ hasText: '搜索结果外' })).toContainText('left')
+  await page.screenshot({ path: path('filtered-delete.png') })
+  await button(page, '确认删除').click()
+  await search.fill(arrows.join(' | '))
+  await expect(grid).toHaveCount(0)
+  await button(page, '撤销').click()
+  await expect(grid).toHaveText(arrows)
+  await expect(button(page, '标记 left')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, '选中搜索结果').click()
+
+  await button(page, '导入 SVG').click()
+  await page.getByLabel('选择文件').setInputFiles([
+    { name: 'left.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(newLeft) },
+    { name: 'star.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(outlineStar) },
+  ])
+  await page.getByLabel('按名称匹配替换').check()
+  await expect(page.getByRole('dialog').getByRole('status')).toHaveText('新增 1 枚，替换 1 枚，跳过 0 项')
+  await record('混合入库', () => saveFeedback(page), async () => {
+    await button(page, '确认入库').click()
+    await saved(page)
+  })
+  await expect(search).toHaveValue('')
+  await search.fill('首页内测 | mail')
+  await expect(grid).toHaveText(['home', 'mail'])
+  await expect(toolbar).toContainText('匹配 2 · 已选 4')
+  const panel = await openExport(page)
+  const all = panel.getByRole('radio', { name: '全部 ' + files.length })
+  await expect(all).toBeChecked()
+  await record('快速下载', page.getByRole('button', { name: /正在打包/ }),
+    () => download(page, button(page, '快速下载 SVG ZIP'), path('arrows.zip')))
+  const selected = unzipSync(await readFile(path('arrows.zip')))
+  expect(Object.keys(selected).sort()).toEqual(arrows.map(name => name + '.svg'))
+  for (const name of arrows) {
+    const original = files.find(file => file.name === 'arrow-' + name + '.svg')!
+    expect(strFromU8(selected[name + '.svg'])).toBe(name === 'left' ? newLeft : original.buffer.toString())
+  }
+  await expect(all).toBeChecked()
+  await expect(toolbar).toContainText('匹配 2 · 已选 4')
 }
 
 async function update(page: Page) {
@@ -223,14 +326,25 @@ async function update(page: Page) {
   await project(page).click()
   expect(new URL(page.url()).hash).toBe('#project=' + first.project.sourceId)
   await replaceHome(page, 1)
+  const search = page.getByRole('searchbox', { name: '搜索图标' })
+  if (workbench) await search.fill('user')
   await button(page, '查看 user').click()
   await button(page, '改名').click()
   await page.getByLabel('图标名称').fill('account')
   await page.getByLabel('图标名称').press('Enter')
+  if (workbench) {
+    await button(page, '查看图标').click()
+    await expect(button(page, '查看 account')).toBeFocused()
+    await button(page, '返回 user 的搜索结果').click()
+    await expect(search).toHaveValue('user')
+    await expect(page.getByRole('toolbar', { name: '选区' })).toContainText('匹配 0 · 已选 1')
+    await search.fill('star')
+  }
   await button(page, '查看 star').click()
   await button(page, '删除图标').click()
   await saved(page)
-  await add(page, 'star', outlineStar)
+  if (workbench) await maintainArrows(page)
+  else await add(page, 'star', outlineStar)
   await deliver(page, 'second')
 }
 
@@ -241,12 +355,46 @@ async function setup(page: Page) {
   await button(page, '保存更改').click()
   await project(page).click()
   await button(page, '导入 SVG').click()
-  await page.getByLabel('选择文件').setInputFiles(files)
-  await expect(page.getByRole('dialog').getByRole('status')).toHaveText(
-    '新增 ' + files.length + ' 枚，替换 0 枚，跳过 0 项', { timeout: 60_000 })
-  await button(page, '确认入库').click()
+  await record('检查文件', page.getByText(/正在检查 SVG/), async () => {
+    await page.getByLabel('选择文件').setInputFiles(files)
+    await expect(page.getByRole('dialog').getByRole('status')).toHaveText(
+      '新增 ' + files.length + ' 枚，替换 0 枚，跳过 0 项', { timeout: 60_000 })
+  })
+  await record('确认入库', () => saveFeedback(page), async () => {
+    await button(page, '确认入库').click()
+    await expect(page.getByText(files.length + ' 枚图标', { exact: true })).toBeVisible({ timeout: 60_000 })
+    await saved(page)
+  })
   await button(page, '标记 home').click()
   await button(page, '标记 mail').click()
+  if (workbench) {
+    await button(page, '查看 home').click()
+    await addTag(page, '首页内测')
+    await setNote(page, '交接前核对烟囱')
+    await button(page, '批量操作').click()
+    await button(page, '重命名标记集').click()
+    await page.getByLabel('标记集名称').fill('网站内测')
+    await button(page, '保存名称').click()
+    await button(page, '新建标记集').click()
+    await page.getByLabel('标记集名称').fill('后台内测')
+    await button(page, '创建标记集').click()
+    await button(page, '标记 home').click()
+    await button(page, '标记 arrow-left').click()
+    await openExport(page)
+    await page.getByLabel('文件名前缀').fill('ui-')
+    await saved(page)
+  }
+  if (timed()) {
+    for (let i = 1; i <= 3; i++) {
+      await list(page)
+      await expect(project(page)).toBeVisible()
+      await record('打开并编辑 ' + i, page.getByText(/正在读取本机项目|^图标库$/), async () => {
+        await project(page).click()
+        await editHome(page)
+      }, 5000)
+      await page.getByLabel('图标名称').press('Escape')
+    }
+  }
   await deliver(page, 'first')
 }
 
@@ -259,8 +407,13 @@ function verifyChanges(first: Backup, second: Backup) {
   expect(second.project.codepoints).toEqual({ ...first.project.codepoints, [0xf001 + files.length]: next.id })
   expect(second.project.exportSettings).toEqual(settings)
   expect(second.project.sourceId).toBe(first.project.sourceId)
+  const [mail, left, right, up, down, ...charts] = unmodified
+  const ordered = workbench ? [
+    mail, { ...down, name: 'down' }, { ...left, name: 'left', svg: newLeft },
+    { ...right, name: 'right' }, { ...up, name: 'up' }, ...charts,
+  ] : unmodified
   expect(current(second)).toEqual([
-    { ...home, svg: house(1) }, { ...user, name: 'account' }, ...unmodified,
+    { ...home, svg: house(1) }, { ...user, name: 'account' }, ...ordered,
     { ...star, id: next.id, codepoint: 0xf001 + files.length, svg: outlineStar },
   ])
 }
@@ -274,22 +427,58 @@ async function verifyHome(page: Page, chimney: 1 | 2) {
   await saved(page)
 }
 
+async function verifyRestoredWorkbench(page: Page, second: Backup) {
+  const grid = page.getByRole('button', { name: /^查看 / })
+  await expect(grid).toHaveText(current(second).map(icon => icon.name))
+  await verifyHome(page, 1)
+  await expect(button(page, '移除标签 首页内测')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: '备注' })).toHaveValue('交接前核对烟囱')
+  await button(page, '历史记录').click()
+  const history = page.getByRole('dialog', { name: '历史记录' })
+  for (const label of ['调整图标顺序', '批量改名 4 枚图标', '删除 4 枚图标', '批量更新 2 枚图标']) {
+    await expect(history).toContainText(label)
+  }
+  await page.screenshot({ path: path('restored', 'history.png') })
+  await button(page, '收起历史').click()
+  const panel = await openExport(page)
+  const all = panel.getByRole('radio', { name: '全部 ' + files.length })
+  await expect(all).toBeChecked()
+  const picker = panel.getByRole('combobox', { name: '当前标记集' })
+  await expect(picker).toHaveValue(second.project.activeMarkSetId)
+  await panel.getByRole('radio', { name: '已标记 2' }).check()
+  await page.getByRole('searchbox', { name: '搜索图标' }).fill(':marked')
+  const [home, , mail, , left] = current(second)
+  for (const [label, file, icon] of [['网站内测', 'website', mail], ['后台内测', 'admin', left]] as const) {
+    await picker.selectOption({ label })
+    await expect(grid).toHaveText(['home', icon.name])
+    const zip = path('restored', file + '.zip')
+    await record(label + ' SVG', page.getByText(/正在打包/),
+      () => download(page, button(page, '导出 SVG ZIP'), zip))
+    await checkDelivery(page, zip, [home, icon], 'svg', settings.prefix)
+  }
+  await all.check()
+  await saved(page)
+}
+
 async function resume(page: Page, file: string, second: Backup) {
   await list(page)
   await expect(project(page)).toHaveCount(0)
-  await page.getByLabel('选择项目备份').setInputFiles(file)
-  await expect(project(page)).toBeVisible({ timeout: 60_000 })
+  await record('恢复项目', page.getByText(/正在检查项目备份|正在检查图形/), async () => {
+    await page.getByLabel('选择项目备份').setInputFiles(file)
+    await expect(project(page)).toBeVisible({ timeout: 60_000 })
+  })
   expect(await backup(page, 'before-export')).toEqual(second)
   await project(page).click()
   const restoredId = new URLSearchParams(new URL(page.url()).hash.slice(1)).get('project')
   expect(restoredId).toBeTruthy()
   expect(restoredId).not.toBe(second.project.sourceId)
+  if (workbench) await verifyRestoredWorkbench(page, second)
+  await button(page, '生成图标').click()
   await button(page, '连接模型').click()
   const dialog = page.getByRole('dialog')
   for (const label of ['服务地址', '模型名', 'API Key']) await expect(dialog.getByLabel(label)).toHaveValue('')
   await expect(dialog.getByText('本页还没有发送请求。')).toBeVisible()
   await button(page, '关闭').click()
-  await button(page, '生成图标').click()
   await expect(page.getByText('请先连接模型。')).toBeVisible()
   await expect(button(page, '撤回查库授权')).toHaveCount(0)
   await page.screenshot({ path: path('fresh.png') })
@@ -350,14 +539,29 @@ function verifyFirst(first: Backup) {
   expect(first.project.name).toBe('官网')
   expect(first.project.exportSettings).toEqual(settings)
   expect(new Set(Object.values(first.project.codepoints)).size).toBe(files.length)
+  const sets = first.history.nodes[first.history.current].markSets
+  if (workbench) {
+    expect(sets.map(set => set.name)).toEqual(['网站内测', '后台内测'])
+    expect(first.project.activeMarkSetId).toBe(sets[1].id)
+    expect(current(first).slice(4, 8).map(icon => icon.name)).toEqual(['arrow-left', 'arrow-right', 'arrow-up', 'arrow-down'])
+  }
   expect(current(first)).toEqual(files.map(({ name, buffer }, index) => ({
     name: name.slice(0, -4), svg: buffer.toString(),
-    markSetIds: index === 0 || index === 3 ? ['default'] : [], tags: [], note: '',
+    markSetIds: [
+      ...([0, 3].includes(index) ? ['default'] : []),
+      ...(workbench && [0, 4].includes(index) ? [sets[1].id] : []),
+    ],
+    tags: workbench && index === 0 ? ['首页内测'] : [],
+    note: workbench && index === 0 ? '交接前核对烟囱' : '',
     codepoint: 0xf001 + index, id: first.project.codepoints[0xf001 + index],
   })))
 }
 
 test('官网两次交付与干净 Edge 接手', async () => {
+  if (full) {
+    expect(workbench, '工作台计时只用本机全新项目').toBe(true)
+    expect(test.info().config.workers, '工作台计时请单独使用 --workers=1').toBe(1)
+  }
   test.setTimeout(600_000)
   const profiles = await mkdtemp(join(tmpdir(), 'iconkiln-delivery-'))
   const source = join(profiles, 'source')
@@ -381,5 +585,14 @@ test('官网两次交付与干净 Edge 接手', async () => {
     await verifyHandoff(second)
   } finally {
     if (dirname(profiles) === tmpdir()) await rm(profiles, { recursive: true, maxRetries: 5 })
+    if (timed()) {
+      const sample = files.map(({ name, buffer }, i) => ({
+        name: name.slice(0, -4), svg: buffer.toString(), codepoint: 0xf001 + i,
+      }))
+      await writeFile(path('timings.json'), JSON.stringify({
+        inputs: files.length, bytes: files.reduce((n, { buffer }) => n + buffer.length, 0),
+        sha256: hash('sha256', JSON.stringify(sample)), measurements,
+      }, null, 2))
+    }
   }
 })
