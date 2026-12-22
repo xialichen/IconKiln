@@ -30,6 +30,26 @@ async function checkIcon(page: Page, name: string, shape: string, codepoint = 'U
   expect(decodeURIComponent(preview!)).toContain(shape)
 }
 
+test('换入相同 SVG 也显示替换历史，和新增一起导入时计入批量更新', async ({ page }) => {
+  await page.goto('/')
+  await add(page, 'tile')
+  await button(page, '替换图形').click()
+  await page.getByLabel('SVG 源码').fill(square)
+  await button(page, '确认替换').click()
+  await button(page, '导入 SVG').click()
+  await page.getByLabel('选择文件').setInputFiles(['tile.svg', 'copy.svg'].map(name => ({
+    name, mimeType: 'image/svg+xml', buffer: Buffer.from(square),
+  })))
+  await page.getByLabel('按名称匹配替换').check()
+  await button(page, '确认入库').click()
+  await expect(page.getByText('已保存到本机')).toBeVisible()
+  await page.reload()
+  await button(page, '历史记录').click()
+  const history = page.getByRole('dialog', { name: '历史记录' })
+  await expect(history.getByRole('button', { name: /#2.*替换 tile/ })).toBeVisible()
+  await expect(history.getByRole('button', { name: /#3.*批量更新 2 枚图标/ })).toBeVisible()
+})
+
 test('入库、替换、改名、删除逐步撤销和重做，浏览和取消预览不占历史', async ({ page }) => {
   await page.goto('/')
   await add(page, 'tile')

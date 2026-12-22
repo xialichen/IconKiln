@@ -24,6 +24,10 @@ export function sameList(a: string[], b: string[]) {
   return a === b || (a.length === b.length && a.every((item, i) => item === b[i]))
 }
 
+export function sameMetadata(a: Icon, b: Icon) {
+  return a.name === b.name && a.note === b.note && sameList(a.markSetIds, b.markSetIds) && sameList(a.tags, b.tags)
+}
+
 // 备份与旧项目只记录图标表及历史引用。在刚读出的副本上沿父节点补齐版本。
 // 图形、名称和整理信息全相同却另有一条记录时，
 // 用户曾明确换入相同的 SVG。用历史位置区分它，确保两个标签页读到同一个版本。
@@ -38,9 +42,7 @@ export function restoreGraphicVersions(project: Project) {
       byId ??= new Map(previous.map(item => [item.id, item]))
       const before = byId.get(icon.id)
       if (!before || before === icon) return
-      const sameMetadata = before.name === icon.name && before.note === icon.note &&
-        sameList(before.markSetIds, icon.markSetIds) && sameList(before.tags, icon.tags)
-      if (before.svg !== icon.svg || sameMetadata) {
+      if (before.svg !== icon.svg || sameMetadata(before, icon)) {
         icon.graphicId = icon.id + ':' + step
       } else if (before.graphicId) icon.graphicId = before.graphicId
     })

@@ -1,7 +1,7 @@
 import type { Ref } from 'react'
 import { GitBranch, History, Redo2, Undo2, X } from 'lucide-react'
-import { historyLimit, historyOf, sameList, visit, type HistoryNode } from '../projects/history'
-import type { Project } from '../projects/project'
+import { historyLimit, historyOf, sameList, sameMetadata, visit, type HistoryNode } from '../projects/history'
+import { graphicVersion, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import './history.css'
 
@@ -25,8 +25,7 @@ function describe(node: HistoryNode, nodes: HistoryNode[]) {
   }
   const changes = after.filter((icon, index) => {
     const original = before[index]
-    return original?.id !== icon.id || original.name !== icon.name || original.svg !== icon.svg ||
-      !sameList(original.markSetIds, icon.markSetIds) || !sameList(original.tags, icon.tags) || original.note !== icon.note
+    return original?.id !== icon.id || graphicVersion(original) !== graphicVersion(icon) || !sameMetadata(original, icon)
   })
   const icon = changes[0]
   if (!icon) return { label: '更新图标库', icon }
