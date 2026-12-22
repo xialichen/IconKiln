@@ -3,6 +3,7 @@ import type { BackupFile } from '../src/projects/backup'
 import { checkDelivery, openExport } from './fixtures/delivery'
 import { expect, test, type Page } from '@playwright/test'
 import { isolateClipboard } from './fixtures/clipboard'
+import { addTag, setNote } from './fixtures/iconMetadata'
 import { importSvgFiles, pasteSvg } from './fixtures/importSvg'
 
 test.use({ launchOptions: { ignoreDefaultArgs: ['--disable-back-forward-cache'] } })
@@ -294,6 +295,24 @@ test('切回源码编辑时跟随另一页的改名和标记，替换只更新�
   const fresh = await reopen(page)
   await checkIcon(fresh, 'house', 'U+F001', 'red')
   await expect(button(fresh, '标记 house')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('另一页只改标签和备注，源码草稿仍可替换并保留最新整理信息', async ({ page }) => {
+  const draft = home.replace('black', 'red')
+  const { editor, replace, source, other } = await twoTabs(page, draft)
+  await button(other, '查看 home').click()
+  await addTag(other, '首页')
+  await setNote(other, '导航栏专用')
+  await expect(other.getByText('已保存到本机')).toBeVisible()
+
+  await page.bringToFront()
+  await expect(source).toHaveValue(draft)
+  await replace.click()
+  await expect(editor).toBeHidden()
+  const fresh = await reopen(page)
+  await checkIcon(fresh, 'home', 'U+F001', 'red')
+  await expect(button(fresh, '移除标签 首页')).toBeVisible()
+  await expect(fresh.getByRole('textbox', { name: '备注' })).toHaveValue('导航栏专用')
 })
 
 test('两页同时确认替换，只写入一次，另一页保留完整草稿并停止替换', async ({ page }) => {

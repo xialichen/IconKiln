@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Check, Download, Eye, Flag, Layers, ListChecks, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { ExportSvg, useExportScope } from '../export/ExportSvg'
-import { changeIcon, updateIcon, type Icon, type Project } from '../projects/project'
+import { changeIcon, updateIcon, type Icon, type IconChange, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { applyImport, type ImportItem, type ImportReportItem } from './addIcon'
 import { BatchPanel } from './BatchPanel'
 import { IconGrid, SelectionToolbar } from './IconGrid'
+import { IconMetadata } from './IconMetadata'
 import { GridView, type Density } from './GridView'
 import { HistoryControls, HistoryPanel } from './HistoryControls'
 import { ImportDialog, ImportReport } from './ImportDialog'
@@ -175,7 +176,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
     onEdit?.({ ...project, icons })
   }
 
-  function update(change: Pick<Icon, 'name'> | Pick<Icon, 'svg'>) {
+  function update(change: IconChange) {
     if (!current) return
     const next = updateIcon(project, current, change)
     if ('name' in change) search.showRename(next.updated, next.project)
@@ -330,6 +331,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
                     <Replace size={16} aria-hidden />替换图形
                   </button>
                 </div>
+                <IconMetadata key={current.id} icon={current} onEdit={onEdit && update} />
               </>
             )}
           </section>

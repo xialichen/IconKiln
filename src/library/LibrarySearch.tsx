@@ -9,7 +9,7 @@ export function searchIcons({ icons, activeMarkSetId }: Project, query: string, 
   return icons.filter(icon => terms.some(term => {
     if (term === ':selected') return selected.has(icon.id)
     if (term === ':marked') return icon.markSetIds.includes(activeMarkSetId)
-    return icon.name.toLowerCase().includes(term)
+    return icon.name.toLowerCase().includes(term) || icon.tags.some(tag => tag.toLowerCase().includes(term))
   }))
 }
 
@@ -66,7 +66,7 @@ export function LibrarySearch({ query, onChange }: { query: string; onChange: (q
     <div className="library-search">
       <Search size={16} aria-hidden />
       <input ref={input} type="search" aria-label="搜索图标" placeholder="搜索图标"
-        title="多个关键词用 | 分隔，输入 :selected 查看选区，:marked 查看已标记图标"
+        title="按名称或标签搜索。多个关键词用 | 分隔，输入 :selected 查看选区，:marked 查看已标记图标"
         autoComplete="off" spellCheck={false} value={query} onChange={event => onChange(event.target.value)} />
       {query && (
         <button aria-label="清空搜索" title="清空搜索" onClick={() => {
