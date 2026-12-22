@@ -40,6 +40,7 @@ test('默认用通用类和字符，开启逐图标类后本机示例按新名�
   await classes.check()
   const first = await download(page, '下载字体 ZIP', 'enabled')
   expect(strFromU8(first['style.css'])).toContain('.icon-home')
+  await page.getByRole('button', { name: '查看 home' }).click()
   await page.getByRole('button', { name: '改名', exact: true }).click()
   await page.getByLabel('图标名称').fill('新 house')
   await page.getByLabel('图标名称').press('Enter')
@@ -74,7 +75,7 @@ test('逐图标类冲突仅拦截字体，切换范围或关闭选项可继续�
   await expect(page.getByRole('button', { name: '下载组合包' })).toBeDisabled()
   await expect(page.getByRole('button', { name: '导出 SVG ZIP' })).toBeEnabled()
   await page.getByRole('button', { name: /导出设置/ }).click()
-  await page.getByRole('checkbox', { name: '选中 user-name' }).check()
+  await page.getByRole('button', { name: '查看 user-name' }).click()
   await page.getByRole('radio', { name: '当前选中' }).check()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(font).toBeEnabled()
@@ -125,7 +126,8 @@ test('四种范围单独导出与组合包成员一致，大小写、SVG 码位�
     await page.getByRole('radio', { name: scope }).check()
     if (scope === '当前选中') {
       await expect(combined).toBeDisabled()
-      for (const name of ['Search', 'search']) await page.getByRole('checkbox', { name: '选中 ' + name, exact: true }).check()
+      await page.getByRole('button', { name: '查看 Search', exact: true }).click()
+      await page.getByRole('button', { name: '查看 search', exact: true }).click({ modifiers: ['ControlOrMeta'] })
     }
     const svg = await download(page, '导出 SVG ZIP', scope + '-svg')
     const font = await download(page, '下载字体 ZIP', scope + '-font')

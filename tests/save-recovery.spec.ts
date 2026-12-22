@@ -146,6 +146,7 @@ test('主动进入临时模式后可编辑、导出与备份，存储恢复后�
   await expect(warning).toContainText(/临时模式.*刷新.*丢失.*项目备份/)
   await expect(button(page, '导入 SVG')).toBeEnabled()
   await add(page, ['draft'])
+  await button(page, '查看 draft').click()
   await button(page, '改名').click()
   await page.getByLabel('图标名称').fill('mail')
   await button(page, '确认改名').click()

@@ -28,7 +28,42 @@
 .library-tools .count { margin-right: auto }
 .library-tools { flex-wrap: wrap }
 
+.selection-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 24px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.selection-toolbar > div:first-child {
+  margin-right: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.selection-toolbar strong { color: var(--ink); font-weight: 600 }
+.selection-toolbar .lib-action { min-height: 32px; padding: 5px 10px; gap: 4px }
+.selection-box {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  border: 1px solid var(--accent);
+  background: #e74e141c;
+}
+.icon-workspace {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
 .icon-grid {
+  position: relative;
+  min-width: 0;
+  user-select: none;
   flex: 1;
   display: grid;
   align-content: start;
@@ -56,7 +91,7 @@
   color: #a3390f;
   box-shadow: inset 0 0 0 1px var(--accent);
 }
-.icon-tile label, .icon-mark {
+.icon-mark {
   position: absolute;
   top: 2px;
   width: 30px;
@@ -64,10 +99,6 @@
   display: grid;
   place-items: center;
   cursor: pointer;
-}
-.icon-tile label { left: 2px }
-.icon-tile input { margin: 0; width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer }
-.icon-mark {
   right: 2px;
   border: 0;
   background: transparent;
@@ -76,7 +107,6 @@
 }
 .icon-mark:hover { background: var(--accent-soft); color: #b3390c }
 .icon-mark[aria-pressed=true] { color: #d9460e }
-.icon-tile:has(:checked) .icon-view { background: #fff6ef; border-color: #f4a581 }
 .icon-grid span, .icon-details h3, .import-file span {
   display: block;
   max-width: 100%;
@@ -138,6 +168,27 @@
   display: grid;
   place-items: center;
   color: #9d9d9b;
+}
+
+@media (min-width: 1000px) {
+  .library:not([data-comparing]) .icon-workspace { flex-direction: row }
+  .library:not([data-comparing]) .icon-grid {
+    overflow: auto;
+    max-height: max(320px, 60dvh);
+  }
+  .library:not([data-comparing]) .icon-grid:has(.selection-box:not([hidden])) { flex: none }
+  .library:not([data-comparing]) .icon-details {
+    width: 280px;
+    flex: none;
+    flex-flow: column;
+    align-items: start;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    padding: 24px 20px;
+  }
+  .library:not([data-comparing]) .icon-details > img + div { max-width: 100% }
+  .library:not([data-comparing]) .icon-details > img { width: 136px; height: 136px; padding: 24px; align-self: center }
+  .library:not([data-comparing]) .icon-actions { margin-left: 0 }
 }
 
 .import-svg, .delete-icon {

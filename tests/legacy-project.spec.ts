@@ -186,7 +186,7 @@ test('原范围为当前选中且无标记时，恢复和重开都显示空选�
     await expect(page.getByRole('radio', { name: /已标记.*0/ })).not.toBeChecked()
     await expect(button(page, '撤销')).toBeDisabled()
     if (action === '恢复') {
-      await page.getByLabel('选中 home').check()
+      await button(page, '查看 home').click()
       await expect(settings).toContainText('当前选中 1')
       await page.reload()
     }

@@ -13,6 +13,7 @@ async function add(page: Page, name: string, svg = square) {
     name: name + '.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg),
   })
   await button(page, '确认入库').click()
+  await button(page, '查看 ' + name).click()
 }
 
 async function rename(page: Page, name: string) {

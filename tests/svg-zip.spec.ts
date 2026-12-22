@@ -1,3 +1,4 @@
+import { isolateClipboard } from './fixtures/clipboard'
 import { readFile, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
@@ -8,7 +9,6 @@ const ring = '<svg viewBox="0 0 24 24"><circle id="shape" cx="12" cy="12" r="9" 
 const tile = '<svg viewBox="0 0 24 24"><path id="shape" style="fill:orange" d="M2 2h20v20H2Z"/><rect x="8" y="8" width="8" height="8" fill="#ac1"/></svg>'
 
 async function librarySvg(page: Page, name: string) {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.getByRole('button', { name: '查看 ' + name, exact: true }).click()
   const details = page.getByRole('region', { name: '图标详情' })
   await details.getByRole('button', { name: '复制 SVG' }).click()
@@ -17,6 +17,7 @@ async function librarySvg(page: Page, name: string) {
 }
 
 test('未连接模型时整库导出，随包 JSON 和独立、并排内联的 SVG 均与库内 SVG 一致', async ({ page }, info) => {
+  await isolateClipboard(page)
   const requests: string[] = []
   page.context().on('request', request => requests.push(request.url()))
   await page.goto('/')
@@ -110,6 +111,7 @@ test('两个名称对应相同文件名时列出冲突，阻止其中一个 SVG 
 })
 
 test('打包资源加载失败可重试，重试后继续入库不改变已开始的交付', async ({ page }, info) => {
+  await isolateClipboard(page)
   await page.goto('/')
   await pasteSvg(page, 'ring', ring)
   const button = page.getByRole('button', { name: '导出 SVG ZIP' })

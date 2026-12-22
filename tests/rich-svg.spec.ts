@@ -1,3 +1,4 @@
+import { isolateClipboard } from './fixtures/clipboard'
 import { writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
@@ -50,7 +51,7 @@ async function copy(page: Page, name: string) {
 }
 
 test('复制拆分后的渐变、裁剪、蒙版和复用图形，单独打开和内联都不串图，再导入保持原文', async ({ page }, info) => {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await isolateClipboard(page)
   await page.goto('/')
   const sheet = (color: string, name: string) => file('sheet-' + name, `<svg xmlns:xlink="http://www.w3.org/1999/xlink">
     <defs>
@@ -148,7 +149,7 @@ test('跳过不可拆分、无法解析和超限的引用，其他图标照常�
 })
 
 test('保留文字、样式和字体说明，内联时不影响宿主页面', async ({ page }, info) => {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await isolateClipboard(page)
   await page.goto('/')
   const source = `<svg viewBox="0 0 48 24">
     <style>.label { fill: #d42; font-size: 18px; font-family: Arial, sans-serif; }</style>
@@ -178,7 +179,7 @@ test('外部徽标移除后先看安全预览，跳过或取消保留原图，�
     requests.push(route.request().url())
     return route.abort()
   })
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await isolateClipboard(page)
   await page.goto('/')
   const original = file('home', '<svg viewBox="0 0 24 24">' + ring + '</svg>')
   const dialog = await select(page, original)
@@ -231,7 +232,7 @@ test('外部徽标移除后先看安全预览，跳过或取消保留原图，�
 })
 
 test('隐藏的定义容器可拆出独立图标，图内引用另一枚 symbol 的变换在复制后保留', async ({ page }) => {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await isolateClipboard(page)
   await page.goto('/')
   const source = `<svg width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden">
     <defs>
