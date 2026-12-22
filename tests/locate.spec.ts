@@ -1,0 +1,167 @@
+import { expect, test, type Page } from '@playwright/test'
+import { importSvgFiles, pasteSvg } from './fixtures/importSvg'
+
+const arrows = ['arrow-left', 'arrow-right', 'arrow-up', 'arrow-down']
+
+function button(page: Page, name: string) {
+  return page.getByRole('button', { name, exact: true })
+}
+
+function search(page: Page) {
+  return page.getByRole('searchbox', { name: '搜索图标' })
+}
+
+async function viewImported(page: Page, name: string) {
+  await button(page, '查看导入明细').click()
+  const row = page.getByRole('list', { name: '导入明细' }).getByRole('listitem').filter({ hasText: name + '.svg' })
+  const view = row.getByRole('button', { name: /查看图标/ })
+  await expect(view).toBeVisible()
+  await view.click()
+}
+
+test('从导入明细临时定位 mail，返回搜索时保留此刻的选区', async ({ page }) => {
+  await importSvgFiles(page, [...arrows, 'mail'])
+  await search(page).fill('arrow')
+  await button(page, '选中搜索结果').click()
+  const selected = page.getByRole('button', { name: /^查看 /, pressed: true })
+  const toolbar = page.getByRole('toolbar', { name: '选区' })
+  const mail = button(page, '查看 mail')
+  const back = button(page, '返回 arrow 的搜索结果')
+  await expect(selected).toHaveText(arrows)
+  await viewImported(page, 'mail')
+  await expect(mail).toBeFocused()
+  await expect(mail).toHaveAttribute('aria-pressed', 'false')
+  await expect(toolbar).toContainText('已选 4')
+  await back.click()
+  await expect(search(page)).toHaveValue('arrow')
+  await expect(mail).toBeHidden()
+  await expect(selected).toHaveText(arrows)
+
+  await viewImported(page, 'mail')
+  await mail.click()
+  await back.click()
+  await expect(search(page)).toHaveValue('arrow')
+  await expect(toolbar).toContainText('匹配 4 · 已选 1')
+  await expect(selected).toHaveCount(0)
+  await button(page, '已选 1').click()
+  await expect(selected).toHaveText(['mail'])
+  await button(page, '撤销').click()
+  await expect(page.getByText('0 枚图标', { exact: true })).toBeVisible()
+})
+
+test('临时定位滚动到目标，返回时恢复筛选条件和原来的浏览位置', async ({ page }) => {
+  await importSvgFiles(page, ['mail', 'home', ...Array.from({ length: 120 }, (_, i) => 'arrow-' + i)])
+  await button(page, '标记 home').click()
+  const query = 'arrow | :marked'
+  await search(page).fill(query)
+  const last = button(page, '查看 arrow-119')
+  const home = button(page, '查看 home')
+  await last.scrollIntoViewIfNeeded()
+  await expect(home).not.toBeInViewport()
+  const before = await last.boundingBox()
+  await viewImported(page, 'mail')
+  await expect(button(page, '查看 mail')).toBeInViewport({ ratio: 1 })
+  await button(page, '返回 arrow | :marked 的搜索结果').click()
+  await expect(search(page)).toHaveValue(query)
+  await expect(button(page, '查看 mail')).toBeHidden()
+  await expect(home).toBeVisible()
+  await expect(last).toBeInViewport({ ratio: 1 })
+  expect((await last.boundingBox())!.y).toBeCloseTo(before!.y)
+})
+
+async function rename(page: Page, from: string, to: string) {
+  const icon = button(page, '查看 ' + from)
+  await icon.click()
+  await icon.press('Enter')
+  const field = page.getByRole('textbox', { name: '图标名称' })
+  await field.fill(to)
+  await field.press('Enter')
+}
+
+test('改名后不再匹配，主动查看才离开搜索，返回保留改名、标记和换图', async ({ page }) => {
+  await importSvgFiles(page, [...arrows, 'mail'])
+  await search(page).fill('arrow')
+  await rename(page, 'arrow-left', 'back')
+  const back = button(page, '查看 back')
+  const toolbar = page.getByRole('toolbar', { name: '选区' })
+  await expect(search(page)).toHaveValue('arrow')
+  await expect(toolbar).toContainText('匹配 3 · 已选 1')
+  await expect(back).toBeHidden()
+  await expect(page.getByText(/已改名.*·/)).toBeVisible()
+  await button(page, '查看图标').click()
+  await expect(back).toBeFocused()
+  await expect(back).toHaveAttribute('aria-pressed', 'true')
+  await button(page, '标记 back').click()
+  await button(page, '替换图形').click()
+  const dialog = page.getByRole('dialog', { name: /替换/ })
+  await dialog.getByLabel('SVG 源码').fill('<svg viewBox="0 0 24 24"><rect width="18" height="18"/></svg>')
+  await dialog.getByRole('button', { name: '确认替换' }).click()
+  await button(page, '返回 arrow 的搜索结果').click()
+  await expect(search(page)).toHaveValue('arrow')
+  await expect(toolbar).toContainText('匹配 3 · 已选 1')
+  await expect(back).toBeHidden()
+  await expect(button(page, '查看图标')).toBeHidden()
+  await button(page, '已选 1').click()
+  await expect(back).toHaveAttribute('aria-pressed', 'true')
+  const mark = button(page, '标记 back')
+  await expect(mark).toHaveAttribute('aria-pressed', 'true')
+  const image = page.getByRole('region', { name: '图标详情' }).getByRole('img', { name: 'back' })
+  const shape = async () => decodeURIComponent((await image.getAttribute('src'))!)
+  expect(await shape()).toContain('<rect')
+  const undo = button(page, '撤销')
+  await undo.click()
+  expect(await shape()).toContain('<circle')
+  await undo.click()
+  await expect(mark).toHaveAttribute('aria-pressed', 'false')
+  await undo.click()
+  await expect(button(page, '查看 arrow-left')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('导入明细只定位当时采用的身份，改名后跟随原图标，撤销入库后同名也不再定位', async ({ page }) => {
+  await importSvgFiles(page, ['mail', 'home'])
+  const rect = '<svg viewBox="0 0 24 24"><rect width="12" height="12"/></svg>'
+  await button(page, '导入 SVG').click()
+  const dialog = page.getByRole('dialog', { name: /导入/ })
+  await dialog.getByLabel('选择文件').setInputFiles([
+    ['mail', rect], ['box', rect], ['blank', '<svg/>'],
+  ].map(([name, svg]) => ({ name: name + '.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) })))
+  await dialog.getByLabel('按名称匹配替换').check()
+  await expect(dialog.getByRole('status')).toContainText(/新增 1.*替换 1.*跳过 1/)
+  await button(page, '确认入库').click()
+  await rename(page, 'mail', 'inbox')
+  await rename(page, 'home', 'mail')
+  await search(page).fill(':selected')
+  await viewImported(page, 'mail')
+  await expect(button(page, '查看 inbox')).toBeFocused()
+  await expect(button(page, '查看 mail')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, '返回 :selected 的搜索结果').click()
+  await search(page).clear()
+  // 退回两次改名和一批入库，再把腾出的名称给另一枚图标。
+  for (let i = 0; i < 3; i++) await button(page, '撤销').click()
+  await rename(page, 'home', 'box')
+  await button(page, '查看导入明细').click()
+  const row = (name: string) => page.getByRole('listitem').filter({ hasText: name + '.svg' })
+  await expect(row('blank')).toContainText(/跳过.*空白/)
+  await expect(row('blank').getByRole('button')).toHaveCount(0)
+  await expect(row('box')).toContainText('已不在图标库')
+  await expect(row('box').getByRole('button')).toHaveCount(0)
+  await expect(row('mail').getByRole('button')).toBeEnabled()
+})
+
+test('单枚粘贴入库后也能从明细查看，目标已匹配时保留搜索和选区', async ({ page }) => {
+  await importSvgFiles(page, arrows)
+  await button(page, '查看 arrow-left').click()
+  await pasteSvg(page, 'mail', '<svg viewBox="0 0 24 24"><rect width="12" height="12"/></svg>')
+  await search(page).fill('mail')
+  const report = button(page, '查看导入明细')
+  await expect(report).toBeVisible()
+  await report.click()
+  const details = page.getByRole('list', { name: '导入明细' })
+  await expect(details).toContainText('新增 mail')
+  await details.getByRole('button', { name: /查看图标/ }).click()
+  await expect(button(page, '查看 mail')).toBeFocused()
+  await expect(search(page)).toHaveValue('mail')
+  await expect(page.getByRole('toolbar', { name: '选区' })).toContainText('匹配 1 · 已选 1')
+  await button(page, '已选 1').click()
+  await expect(button(page, '查看 arrow-left')).toHaveAttribute('aria-pressed', 'true')
+})

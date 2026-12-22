@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { Flag, SearchX } from 'lucide-react'
 import type { Icon } from '../projects/project'
 import { svgImage } from '../svg/check'
@@ -24,7 +24,9 @@ export function SelectionToolbar({ matches, selection, onShowSelection, children
   )
 }
 
-export function IconGrid({ icons, activeMarkSetId, selected, onSelect, onDragChange, onMark, onRename, currentButton, comparing }: {
+export function IconGrid({ grid, target, icons, activeMarkSetId, selected, onSelect, onDragChange, onMark, onRename, currentButton, comparing }: {
+  grid: RefObject<HTMLDivElement | null>
+  target?: string
   icons: Icon[]
   activeMarkSetId: string
   selected: Set<string>
@@ -35,8 +37,7 @@ export function IconGrid({ icons, activeMarkSetId, selected, onSelect, onDragCha
   onRename?: (icon: Icon) => void
   comparing: boolean
 }) {
-  const grid = useRef<HTMLDivElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!drag.current) currentButton.current?.scrollIntoView({ block: 'nearest' })
   }, [selected, comparing, currentButton])
 
@@ -132,7 +133,8 @@ export function IconGrid({ icons, activeMarkSetId, selected, onSelect, onDragCha
         const marked = icon.markSetIds.includes(activeMarkSetId)
         return (
           <div className="icon-tile" key={icon.id}>
-            <button className="icon-view" aria-pressed={selected.has(icon.id)} aria-label={'查看 ' + icon.name}
+            <button className="icon-view" data-located={target === icon.id || undefined}
+              aria-pressed={selected.has(icon.id)} aria-label={'查看 ' + icon.name}
               ref={selected.size === 1 && selected.has(icon.id) ? currentButton : undefined}
               onKeyDown={event => navigate(event, index)}
               onClick={event => select(icon.id, event.ctrlKey || event.metaKey)} title={icon.name}>
