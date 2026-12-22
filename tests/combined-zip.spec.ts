@@ -1,3 +1,4 @@
+import { openExport } from './fixtures/delivery'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
@@ -5,6 +6,7 @@ import { strFromU8, unzipSync } from 'fflate'
 import { importSvgFiles } from './fixtures/importSvg'
 
 async function prepare(page: Page) {
+  await openExport(page)
   await page.getByRole('button', { name: '图标字体', exact: true }).click()
   await expect(page.getByRole('button', { name: '下载字体 ZIP' })).toBeEnabled({ timeout: 30_000 })
 }
@@ -74,7 +76,6 @@ test('逐图标类冲突仅拦截字体，切换范围或关闭选项可继续�
   await expect(font).toBeDisabled()
   await expect(page.getByRole('button', { name: '下载组合包' })).toBeDisabled()
   await expect(page.getByRole('button', { name: '导出 SVG ZIP' })).toBeEnabled()
-  await page.getByRole('button', { name: /导出设置/ }).click()
   await page.getByRole('button', { name: '查看 user-name' }).click()
   await page.getByRole('radio', { name: '当前选中' }).check()
   await expect(page.getByRole('alert')).toHaveCount(0)
@@ -161,6 +162,7 @@ test('准备失败可单独交付 SVG，重试后组合包全部字体失败仍�
   await dialog.getByLabel('图标名称').fill('edge')
   await dialog.getByRole('button', { name: '确认入库' }).click()
   await expect(page.getByText('已保存到本机')).toBeVisible()
+  await openExport(page)
   await page.getByRole('button', { name: '图标字体', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('字体工具准备失败', { timeout: 30_000 })
   const svg = await download(page, '导出 SVG ZIP', 'standalone')
@@ -179,6 +181,7 @@ test('准备失败可单独交付 SVG，重试后组合包全部字体失败仍�
   ])
   for (const file of ['home.svg', 'edge.svg']) expect(zip['svg/' + file]).toEqual(svg[file])
   await page.reload()
+  await openExport(page)
   expect(await download(page, '导出 SVG ZIP', 'reopen')).toEqual(svg)
 })
 

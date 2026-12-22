@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import type { BackupFile } from '../src/projects/backup'
-import { checkDelivery } from './fixtures/delivery'
+import { checkDelivery, openExport } from './fixtures/delivery'
 import { expect, test, type Page } from '@playwright/test'
 import { isolateClipboard } from './fixtures/clipboard'
 import { importSvgFiles, pasteSvg } from './fixtures/importSvg'
@@ -153,6 +153,7 @@ test('确认前备份和交付只有原图，确认后仅更新图形，保留�
   await expect(replace).toBeEnabled()
   const other = await context.newPage()
   await other.goto(page.url())
+  await openExport(other)
   const download = other.waitForEvent('download')
   await button(other, '导出 SVG ZIP').click()
   const path = test.info().outputPath('site.zip')

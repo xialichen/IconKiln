@@ -73,34 +73,35 @@ export function Workbench({ project, onEdit, refreshCandidates, sourceSession }:
     <main className="workbench">
       <Library project={project} sourceSession={sourceSession} onEdit={onEdit}
         selected={selected} setSelected={setSelected} generation={generation}
-        comparing={!hidden && groups.length > 0} onModify={begin} />
-      {groups.map(({ id, original }, index) => (
-        <CandidatePanel key={id} icons={project.icons} original={original} refresh={refreshCandidates}
-          visibility={active !== index ? 'inactive' : hidden ? 'hidden' : 'open'}
-          switchGroup={active === index ? switchGroup : null} onHide={() => setHidden(true)} onClear={clear}
-          onReturn={target => { locate(target); setHidden(true) }}
-          onReplace={onEdit && (async (target, svg) => {
-            const latest = await refreshCandidates()
-            if (!latest) return
-            const current = latest.icons.find(icon => icon.id === target.id)
-            if (!current || current.name !== target.name || graphicVersion(current) !== graphicVersion(target)) return
-            const next = updateIcon(latest, current, { svg })
-            onEdit(next.project, latest)
-            locate(next.updated)
-            return next.updated
-          })}
-          onAdopt={onEdit && (async candidates => {
-            const latest = await refreshCandidates()
-            if (!latest) return
-            const current = original && latest.icons.find(icon => icon.id === original.id)
-            const next = importIcons(latest, current ? [{ ...candidates[0], name: current.name }] : candidates)
-            if (!next) return '项目的字体码位已耗尽，请在新项目中入库。'
-            onEdit(next, latest)
-            const added = next.icons.slice(latest.icons.length)
-            setSelected(new Set(added.map(icon => icon.id)))
-            return added
-          })} />
-      ))}
+        comparing={!hidden && groups.length > 0} onModify={begin}>
+        {groups.map(({ id, original }, index) => (
+          <CandidatePanel key={id} icons={project.icons} original={original} refresh={refreshCandidates}
+            visibility={active !== index ? 'inactive' : hidden ? 'hidden' : 'open'}
+            switchGroup={active === index ? switchGroup : null} onHide={() => setHidden(true)} onClear={clear}
+            onReturn={target => { locate(target); setHidden(true) }}
+            onReplace={onEdit && (async (target, svg) => {
+              const latest = await refreshCandidates()
+              if (!latest) return
+              const current = latest.icons.find(icon => icon.id === target.id)
+              if (!current || current.name !== target.name || graphicVersion(current) !== graphicVersion(target)) return
+              const next = updateIcon(latest, current, { svg })
+              onEdit(next.project, latest)
+              locate(next.updated)
+              return next.updated
+            })}
+            onAdopt={onEdit && (async candidates => {
+              const latest = await refreshCandidates()
+              if (!latest) return
+              const current = original && latest.icons.find(icon => icon.id === original.id)
+              const next = importIcons(latest, current ? [{ ...candidates[0], name: current.name }] : candidates)
+              if (!next) return '项目的字体码位已耗尽，请在新项目中入库。'
+              onEdit(next, latest)
+              const added = next.icons.slice(latest.icons.length)
+              setSelected(new Set(added.map(icon => icon.id)))
+              return added
+            })} />
+        ))}
+      </Library>
     </main>
   )
 }

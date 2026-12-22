@@ -1,3 +1,4 @@
+import { openExport } from './fixtures/delivery'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
@@ -50,6 +51,7 @@ async function verifyBranches(page: Page) {
 }
 
 async function verifyZip(page: Page, filename: string, expected: { name: string; svg: string; codepoint: number }) {
+  await openExport(page)
   const pending = page.waitForEvent('download')
   await button(page, '导出 SVG ZIP').click()
   const zip = test.info().outputPath(filename + '.zip')
@@ -179,9 +181,9 @@ test('原范围为当前选中且无标记时，恢复和重开都显示空选�
   const settings = page.getByRole('button', { name: /导出设置/ })
   for (const action of ['恢复', '重开']) {
     await expect(settings, action).toContainText('当前选中 0')
+    await openExport(page)
     await expect(button(page, '导出 SVG ZIP')).toBeDisabled()
     await expectMarks(page, false, false)
-    await settings.click()
     await expect(page.getByText(/默认标记集/)).toBeVisible()
     await expect(page.getByRole('radio', { name: /已标记.*0/ })).not.toBeChecked()
     await expect(button(page, '撤销')).toBeDisabled()

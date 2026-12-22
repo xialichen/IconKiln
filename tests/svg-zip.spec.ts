@@ -1,3 +1,4 @@
+import { openExport } from './fixtures/delivery'
 import { isolateClipboard } from './fixtures/clipboard'
 import { readFile, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
@@ -27,6 +28,7 @@ test('未连接模型时整库导出，随包 JSON 和独立、并排内联的 S
     { name: 'ring', codepoint: 0xf001, svg: await librarySvg(page, 'ring'), file: 'ring.svg' },
     { name: '瓷砖', codepoint: 0xf002, svg: await librarySvg(page, '瓷砖'), file: '瓷砖.svg' },
   ]
+  await openExport(page)
   const button = page.getByRole('button', { name: '导出 SVG ZIP' })
   await expect(button).toBeVisible()
   const pending = page.waitForEvent('download')
@@ -73,6 +75,7 @@ test('未连接模型时整库导出，随包 JSON 和独立、并排内联的 S
 
 test('空库说明导出前需要先入库，不下载空包', async ({ page }) => {
   await page.goto('/')
+  await openExport(page)
   const button = page.getByRole('button', { name: '导出 SVG ZIP' })
   await expect(button).toBeDisabled()
   await expect(page.getByText(/先.*入库.*再导出/)).toBeVisible()
@@ -82,6 +85,7 @@ test('路径分隔符、系统保留名和过长名称只影响文件名，随�
   await page.goto('/')
   const names = ['../icon', 'C:\\test', 'CON.txt', 'Lpt²', '木'.repeat(100)]
   for (const name of names) await pasteSvg(page, name, ring)
+  await openExport(page)
   const pending = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出 SVG ZIP' }).click()
   const zip = info.outputPath('safe.zip')
@@ -101,6 +105,7 @@ test('两个名称对应相同文件名时列出冲突，阻止其中一个 SVG 
   await page.goto('/')
   await pasteSvg(page, 'days/sun', ring)
   await pasteSvg(page, 'days:sun', tile)
+  await openExport(page)
   const button = page.getByRole('button', { name: '导出 SVG ZIP' })
   await expect(button).toBeDisabled()
   const warning = page.getByRole('alert')
@@ -114,6 +119,7 @@ test('打包资源加载失败可重试，重试后继续入库不改变已开�
   await isolateClipboard(page)
   await page.goto('/')
   await pasteSvg(page, 'ring', ring)
+  await openExport(page)
   const button = page.getByRole('button', { name: '导出 SVG ZIP' })
   await page.context().route(/\.js$/, route => route.abort(), { times: 1 })
   await button.click()
@@ -142,6 +148,7 @@ test('打包资源加载失败可重试，重试后继续入库不改变已开�
   expect(JSON.parse(strFromU8(files['icons.json'])).icons).toEqual([
     { name: 'ring', file: 'ring.svg', codepoint: 0xf001, svg },
   ])
+  await openExport(page)
   await expect(button).toBeEnabled()
   await expect(page.getByRole('alert')).toHaveCount(0)
 })

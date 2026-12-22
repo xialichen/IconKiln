@@ -3,28 +3,14 @@
 .export-toggle .export-set { max-width: 9em; text-overflow: ellipsis; overflow: hidden }
 .export-toggle[aria-expanded=true] { background: #f6f6f5 }
 .export-toggle[aria-expanded=true] svg:last-child { transform: rotate(180deg) }
-.export-panel {
-  flex-basis: 100%;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-  margin-top: 6px;
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fafaf9;
-  font-size: 13px;
-}
-.export-panel > div { flex: 1 1 280px; min-width: 0; container-type: inline-size }
+.export-panel { font-size: 13px }
+.export-panel .lib-action { flex: 1; gap: 6px; padding-inline: 8px }
+.export-panel .export-actions { margin: 14px 0; width: 100% }
+.export-panel .export-actions .export-actions { margin: 0 }
 .export-panel h3 { font-size: 14px; margin-bottom: 10px }
-.export-panel p + h3 { margin-top: 18px }
-.export-panel p { overflow-wrap: anywhere; color: var(--muted); margin-top: 10px }
-.export-scopes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
+.export-preview { margin-top: 16px }
+.export-panel p:not(.export-warning) { overflow-wrap: anywhere; color: var(--muted); margin-top: 10px }
+.export-scopes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px }
 .export-scopes label {
   display: flex;
   align-items: center;
@@ -32,16 +18,13 @@
   background: white;
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 7px 10px;
+  padding: 7px 8px;
   cursor: pointer;
 }
 .export-scopes input, .export-codepoint input { margin: 0; accent-color: var(--accent); cursor: pointer }
 .export-scopes label:has(:checked) { background: #fff5ee; border-color: #f4a581; color: #a3390f }
 .export-scopes span { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums }
-@container (max-width: 450px) {
-  .export-scopes { display: grid; grid-template-columns: repeat(2, 1fr) }
-  .export-scopes span { margin-left: auto }
-}
+.export-scopes span { margin-left: auto }
 .export-names {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -79,7 +62,7 @@
 }
 .export-preview li + li { border-top: 1px solid var(--line) }
 .export-warning {
-  flex-basis: 100%;
+  margin-top: 8px;
   max-height: 6em;
   overflow: auto;
   overflow-wrap: anywhere;

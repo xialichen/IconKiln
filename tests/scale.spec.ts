@@ -4,7 +4,7 @@ import { cpus, release, totalmem } from 'node:os'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { limits, rendererMemory } from './fixtures/budgets'
 import { iconFiles } from './fixtures/thousand'
-import { checkDelivery } from './fixtures/delivery'
+import { checkDelivery, openExport } from './fixtures/delivery'
 
 const build = process.env.ICONKILN_SCALE_BUILD
 const origin = build ? 'https://iconkiln.zcy946.workers.dev' : '/'
@@ -120,6 +120,7 @@ test('千枚常规图标可批量入库、重开、查改、备份恢复并完�
   }
   await page.getByRole('button', { name: '标记 home', exact: true }).click()
   await expect(page.getByText('已保存到本机')).toBeVisible()
+  await openExport(page)
   const svg = await measure('SVG ZIP', page.getByText(/正在打包/), () => download(page, '导出 SVG ZIP', 'svg.zip'))
   await checkDelivery(page, output('svg.zip'), expected, 'svg')
   expect(fontRequests).toEqual([])
@@ -150,6 +151,7 @@ test('千枚常规图标可批量入库、重开、查改、备份恢复并完�
   await expect(page.getByText('已保存到本机')).toBeVisible()
   await page.reload()
   await checkBuild(page)
+  await openExport(page)
   const warm = await prepare('重载后准备')
   await expect(page.getByLabel('为每枚图标生成 CSS 类')).toBeChecked()
   const exports = []
@@ -180,6 +182,7 @@ test('千枚常规图标可批量入库、重开、查改、备份恢复并完�
   })
   await page.getByRole('link', { name: '未命名项目（恢复副本）' }).click()
   await expect(page.getByLabel('标记 home', { exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await openExport(page)
   await download(page, '导出 SVG ZIP', 'restored.zip')
   const checked = {
     standalone: await checkDelivery(page, output('font.zip'), expected, 'font'),
@@ -206,6 +209,7 @@ test('字体工具缺少缓存且首次加载中断后能重试并交付', async
     blocked = true
     return route.abort('internetdisconnected')
   }, { times: 1 })
+  await openExport(page)
   const failed = await measure('首次加载中断', page.getByRole('alert'), async () => {
     await page.getByRole('button', { name: '图标字体', exact: true }).click()
     await expect(page.getByRole('alert')).toContainText('字体工具准备失败')
@@ -267,6 +271,7 @@ test('单图逐级接近处理预算，超限定位且同批独立图标仍可�
   }
   await page.reload()
   await expect(page.getByText(kept.length + ' 枚图标', { exact: true })).toBeVisible()
+  await openExport(page)
   await download(page, '导出 SVG ZIP', 'kept.zip')
   await checkDelivery(page, output('kept.zip'), kept, 'svg')
 })
@@ -294,6 +299,7 @@ test('两千枚图标仍能同批入库、保存并重开交付', async ({ page,
   await page.reload()
   await checkBuild(page)
   await expect(page.getByLabel('查看 battery-498', { exact: true })).toBeVisible()
+  await openExport(page)
   await expect(page.getByRole('button', { name: '导出 SVG ZIP' })).toBeEnabled()
   const zip = await measure('两千枚 SVG ZIP', page.getByText(/正在打包/),
     () => download(page, '导出 SVG ZIP', 'large.zip'))

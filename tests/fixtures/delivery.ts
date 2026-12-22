@@ -5,6 +5,14 @@ import { pathToFileURL } from 'node:url'
 import { expect, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
 
+export async function openExport(page: Page) {
+  const toggle = page.getByRole('button', { name: /^导出设置/ })
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
+  const panel = page.getByRole('region', { name: '导出设置' })
+  await expect(panel).toBeVisible()
+  return panel
+}
+
 type Entry = { name: string; codepoint: number; svg: string }
 
 async function reader() {

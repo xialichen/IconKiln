@@ -1,3 +1,4 @@
+import { openExport } from './fixtures/delivery'
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
@@ -183,6 +184,7 @@ for (const button of ['下载字体 ZIP', '下载组合包']) {
   test(button + ' 后拖回随包 JSON，按名称匹配只换图，保留标记、身份和本项目的码位', async ({ page, browser }) => {
     test.slow()
     await add(page, [file('home.svg', square), file('mail.svg', circle)])
+    await openExport(page)
     await page.getByRole('button', { name: '图标字体' }).click()
     const path = await manifest(page, button)
     const contents = await readFile(path, 'utf8')
