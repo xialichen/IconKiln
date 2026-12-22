@@ -8,7 +8,7 @@ import { unzipSync } from 'fflate'
 import { checkDelivery } from './fixtures/delivery'
 import { house, iconFiles, outlineStar } from './fixtures/thousand'
 
-type Icon = { id: string; name: string; svg: string; marked: boolean; codepoint: number }
+type Icon = { id: string; name: string; svg: string; markSetIds: string[]; tags: string[]; note: string; codepoint: number }
 type Backup = {
   project: { name: string; sourceId: string; order: number[]; codepoints: Record<number, string>; exportSettings: object }
   icons: Icon[]
@@ -351,7 +351,8 @@ function verifyFirst(first: Backup) {
   expect(first.project.exportSettings).toEqual(settings)
   expect(new Set(Object.values(first.project.codepoints)).size).toBe(files.length)
   expect(current(first)).toEqual(files.map(({ name, buffer }, index) => ({
-    name: name.slice(0, -4), svg: buffer.toString(), marked: index === 0 || index === 3,
+    name: name.slice(0, -4), svg: buffer.toString(),
+    markSetIds: index === 0 || index === 3 ? ['default'] : [], tags: [], note: '',
     codepoint: 0xf001 + index, id: first.project.codepoints[0xf001 + index],
   })))
 }

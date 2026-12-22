@@ -5,7 +5,9 @@ export interface Icon {
   name: string
   svg: string
   codepoint: number
-  marked?: boolean
+  markSetIds: string[]
+  tags: string[]
+  note: string
   graphicId?: string
 }
 
@@ -14,7 +16,14 @@ export function graphicVersion(icon: Icon) {
   return icon.graphicId ?? icon.id
 }
 
-type IconChange = Pick<Icon, 'name'> | Pick<Icon, 'marked'> | Pick<Icon, 'svg'>
+export interface MarkSet {
+  id: string
+  name: string
+}
+
+export const defaultMarkSet: MarkSet = { id: 'default', name: '默认标记集' }
+
+type IconChange = Pick<Icon, 'name'> | Pick<Icon, 'markSetIds'> | Pick<Icon, 'svg'>
 
 export function changeIcon(icon: Icon, change: IconChange) {
   return 'svg' in change ? { ...icon, ...change, graphicId: crypto.randomUUID() } : { ...icon, ...change }
@@ -58,6 +67,8 @@ export interface Project {
   updatedAt: number
   revision: number
   icons: Icon[]
+  markSets: MarkSet[]
+  activeMarkSetId: string
   exportSettings?: ExportSettings
   codepoints: Record<number, string>
   history?: ProjectHistory
@@ -78,6 +89,8 @@ export function createProject(name: string, color: ProjectColor = 'orange'): Pro
     updatedAt: now,
     revision: 1,
     icons: [],
+    markSets: [defaultMarkSet],
+    activeMarkSetId: defaultMarkSet.id,
     codepoints: {},
   }
 }

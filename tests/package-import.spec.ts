@@ -215,7 +215,7 @@ for (const button of ['下载字体 ZIP', '下载组合包']) {
     expect(current).toEqual([
       before.icons[before.project.order[0]],
       { ...before.icons[before.project.order[1]], svg: home.svg },
-      { id: expect.any(String), name: 'mail', codepoint: 0xf003, marked: false, svg: mail.svg },
+      { id: expect.any(String), name: 'mail', codepoint: 0xf003, markSetIds: [], tags: [], note: '', svg: mail.svg },
     ])
     expect(after.history.nodes).toHaveLength(before.history.nodes.length + 1)
     await target.close()

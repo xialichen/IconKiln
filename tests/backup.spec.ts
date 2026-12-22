@@ -32,7 +32,7 @@ async function backup(page: Page, name: string, filename = 'project.json') {
   return { path, data: JSON.parse(await readFile(path, 'utf8')) }
 }
 
-test('单个项目下载 v1 备份，明确记录当前图标和历史，排除临时选中与模型连接', async ({ page }) => {
+test('单个项目下载 v2 备份，明确记录当前图标和历史，排除临时选中与模型连接', async ({ page }) => {
   await page.goto('/')
   await add(page, ['home', 'mail'])
   await button(page, '标记 home').click()
@@ -48,22 +48,23 @@ test('单个项目下载 v1 备份，明确记录当前图标和历史，排除�
   const { data } = await backup(page, '未命名项目')
   const [home, mail] = data.icons
   expect(home.id).not.toBe(mail.id)
+  const markSets = [{ id: 'default', name: '默认标记集' }]
   expect(data).toEqual({
-    kind: 'iconkiln.project', version: 1,
+    kind: 'iconkiln.project', version: 2,
     project: {
-      sourceId, name: '未命名项目', color: 'orange', order: [2, 1],
+      sourceId, name: '未命名项目', color: 'orange', activeMarkSetId: 'default', order: [2, 1],
       exportSettings: { scope: 'all', prefix: '', suffix: '', codepointSuffix: false },
       codepoints: { [0xf001]: home.id, [0xf002]: mail.id },
     },
     icons: [
-      { id: expect.any(String), name: 'home', svg: expect.stringContaining('r="1"'), codepoint: 0xf001, marked: false },
-      { id: expect.any(String), name: 'mail', svg: expect.stringContaining('r="2"'), codepoint: 0xf002, marked: false },
-      { ...home, marked: true },
+      { id: expect.any(String), name: 'home', svg: expect.stringContaining('r="1"'), codepoint: 0xf001, markSetIds: [], tags: [], note: '' },
+      { id: expect.any(String), name: 'mail', svg: expect.stringContaining('r="2"'), codepoint: 0xf002, markSetIds: [], tags: [], note: '' },
+      { ...home, markSetIds: ['default'] },
     ],
     history: { current: 2, nodes: [
-      { parent: null, redo: 1, order: [] },
-      { parent: 0, redo: 2, order: [0, 1] },
-      { parent: 1, redo: null, order: [2, 1] },
+      { parent: null, redo: 1, markSets, order: [] },
+      { parent: 0, redo: 2, markSets, order: [0, 1] },
+      { parent: 1, redo: null, markSets, order: [2, 1] },
     ] },
   })
   expect(JSON.stringify(data)).not.toContain('private')
@@ -196,7 +197,7 @@ test('随包 JSON 引导到工作台，高版本或缺少设置的项目备份�
   await list(page)
   const { data } = await backup(page, '未命名项目')
   await reject(page, JSON.parse(strFromU8(bundle['icons.json'])), /随包 JSON.*工作台/)
-  await reject(page, { ...data, version: 2 }, /新版/)
+  await reject(page, { ...data, version: 3 }, /新版/)
   await reject(page, { ...data, project: { ...data.project, sourceId: 'a' } }, /来源/)
   data.project.exportSettings = { ...data.project.exportSettings, grant: true }
   await reject(page, data, /设置/)
@@ -243,7 +244,9 @@ test('同名空项目仍有独立起点，保留可选逐图标类设置', async
   await page.goto('/')
   await list(page)
   const { data } = await backup(page, '未命名项目')
-  expect(data.history).toEqual({ current: 0, nodes: [{ parent: null, redo: null, order: [] }] })
+  expect(data.history).toEqual({ current: 0, nodes: [
+    { parent: null, redo: null, order: [], markSets: [{ id: 'default', name: '默认标记集' }] },
+  ] })
   data.project.exportSettings.perIconClass = true
   const other = await browser.newPage()
   await other.goto('/')
@@ -258,4 +261,49 @@ test('同名空项目仍有独立起点，保留可选逐图标类设置', async
   await expect(button(other, '撤销')).toBeDisabled()
   await expect(button(other, '重做')).toBeDisabled()
   await other.close()
+})
+
+test('恢复 v2 后保留当前标记集和各步整理信息，只交付当前集的图标', async ({ page, browser }) => {
+  await page.goto('/')
+  await add(page, ['home', 'mail'])
+  await button(page, '标记 home').click()
+  await list(page)
+  const { data } = await backup(page, '未命名项目')
+  const id = 'c5ce1620-c120-4474-b1b4-b8d9d4c1cc30'
+  const { nodes } = data.history
+  data.project.name = '维护组'
+  data.project.activeMarkSetId = id
+  data.project.exportSettings.scope = 'marked'
+  nodes[1].markSets.push({ id, name: '内部后台' })
+  nodes[2].markSets.push({ id, name: '内部后台' })
+  data.icons[1].markSetIds = [id]
+  data.icons[1].tags = ['信封', '消息']
+  data.icons[1].note = '仅内部使用'
+
+  const clean = await browser.newPage()
+  await clean.goto('/')
+  await list(clean)
+  await clean.getByLabel('选择项目备份').setInputFiles({
+    name: 'v2.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
+  })
+  const link = clean.getByRole('link', { name: '维护组' })
+  await expect(link).toBeVisible()
+  await link.click()
+  await expect(button(clean, '标记 home')).toHaveAttribute('aria-pressed', 'false')
+  await expect(button(clean, '标记 mail')).toHaveAttribute('aria-pressed', 'true')
+  await expect(clean.getByRole('button', { name: /导出设置/ })).toContainText('内部后台')
+  const pending = clean.waitForEvent('download')
+  await button(clean, '导出 SVG ZIP').click()
+  const path = test.info().outputPath('admin.zip')
+  await (await pending).saveAs(path)
+  const files = unzipSync(await readFile(path))
+  expect(Object.keys(files).sort()).toEqual(['icons.json', 'mail.svg'])
+  expect(strFromU8(files['mail.svg'])).toBe(data.icons[1].svg)
+  expect(JSON.parse(strFromU8(files['icons.json']))).toEqual({
+    kind: 'iconkiln.icons', version: 1,
+    icons: [{ name: 'mail', file: 'mail.svg', svg: data.icons[1].svg, codepoint: 0xf002 }],
+  })
+  await list(clean)
+  expect((await backup(clean, '维护组', 'copy.json')).data).toEqual(data)
+  await clean.close()
 })

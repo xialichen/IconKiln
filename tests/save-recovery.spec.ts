@@ -249,7 +249,7 @@ test('失败后再编辑会更新备份提示，重试不会覆盖另一页的�
   await expect(button(page, '重试保存')).toHaveCount(0)
   const path = await download(page, '下载项目备份', 'after-mark.json')
   const data: BackupFile = JSON.parse(await readFile(path, 'utf8'))
-  expect(data.icons[data.project.order[29]]).toMatchObject({ name: 'last', marked: true })
+  expect(data.icons[data.project.order[29]]).toMatchObject({ name: 'last', markSetIds: ['default'] })
   await other.reload()
   await expect(button(other, '查看 newer')).toBeVisible()
   await expect(button(other, '查看 last')).toHaveCount(0)

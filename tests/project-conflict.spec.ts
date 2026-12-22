@@ -174,7 +174,7 @@ test('升级通知打断旧页写入并释放连接，旧页可带走排队中�
 
   // 新页申请升级，拿到独占连接后主动回滚，以便原版本工作台重开核对。
   const upgrade = other.evaluate(() => {
-    const request = indexedDB.open('iconkiln', 2)
+    const request = indexedDB.open('iconkiln', 3)
     request.onupgradeneeded = () => request.transaction!.abort()
     return new Promise(resolve => { request.onerror = () => resolve(request.error?.name) })
   })
@@ -183,18 +183,18 @@ test('升级通知打断旧页写入并释放连接，旧页可带走排队中�
   await expect(button(page, '导入 SVG')).toBeDisabled()
   const { path } = await backup(page)
   const data: BackupFile = JSON.parse(await readFile(path, 'utf8'))
-  expect(data.icons[data.project.order[0]]).toMatchObject({ name: 'home', marked: true })
+  expect(data.icons[data.project.order[0]]).toMatchObject({ name: 'home', markSetIds: ['default'] })
   await other.goto(page.url())
   await expect(other.getByText('0 枚图标')).toBeVisible()
 })
 
 async function nextVersion(page: Page, abortFirstUpgrade = false) {
-  // 首版仍为数据库 v1。让新标签页请求模拟的下一版结构，保留 Edge 的实际升级事务。
+  // 数据库已升到 v2。让新标签页请求模拟的下一版结构，保留 Edge 的实际升级事务。
   await page.addInitScript(interrupt => {
     const open = IDBFactory.prototype.open
     IDBFactory.prototype.open = function (name, version) {
       if (name !== 'iconkiln' || version === undefined) return open.call(this, name, version)
-      const request = open.call(this, name, 2)
+      const request = open.call(this, name, 3)
       request.addEventListener('upgradeneeded', () => {
         request.result.createObjectStore('migration')
         if (interrupt && !sessionStorage.getItem('interrupted')) {
@@ -214,7 +214,7 @@ test('数据库升级受旧连接阻塞，提示先备份再关闭旧页并可�
   await expect(page.getByText('已保存到本机')).toBeVisible()
   // 保留一个不配合 versionchange 的旧连接。
   const blocker = await page.evaluateHandle(() => new Promise<IDBDatabase>(resolve => {
-    const request = indexedDB.open('iconkiln', 1)
+    const request = indexedDB.open('iconkiln', 2)
     request.onsuccess = () => resolve(request.result)
   }))
   const next = await context.newPage()
@@ -251,14 +251,14 @@ test('中止升级时回滚结构和数据，升级后中止恢复只回滚副�
   await next.goto('/')
   await expect(next.getByRole('alert')).toContainText(/升级中断.*重试/)
   await expect(next.getByRole('table')).toHaveCount(0)
-  expect(await schema(next)).toEqual({ version: 1, stores: ['projects'] })
+  expect(await schema(next)).toEqual({ version: 2, stores: ['projects'] })
   await page.reload()
   const unchanged = await backup(page, 'after-abort.json')
   expect(await readFile(unchanged.path)).toEqual(await readFile(original.path))
 
   await button(next, '重试').click()
   await expect(next.getByRole('table').getByRole('link')).toHaveText(['未命名项目'])
-  const upgraded = { version: 2, stores: ['migration', 'projects'] }
+  const upgraded = { version: 3, stores: ['migration', 'projects'] }
   expect(await schema(next)).toEqual(upgraded)
   await next.evaluate(() => {
     const add = IDBObjectStore.prototype.add

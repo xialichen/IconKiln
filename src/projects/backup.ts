@@ -2,34 +2,29 @@ import { checkHistoryBudget, encodeBackup } from './backupJson'
 import { historyOf } from './history'
 import { colorOf, defaultExportSettings, type Icon, type Project } from './project'
 
-function snapshot(project: Project) {
+export function snapshot(project: Project) {
   const { current, nodes } = historyOf(project)
   checkHistoryBudget(nodes.map(node => node.icons))
-  const { scope, prefix, suffix, codepointSuffix, perIconClass } = project.exportSettings ?? defaultExportSettings
   // IndexedDB 保留各步之间的对象引用。未编辑的图标只写一次，顺序由各步单独记录。
-  const icons: Required<Omit<Icon, 'graphicId'>>[] = []
+  const icons: Omit<Icon, 'graphicId'>[] = []
   const indices = new Map<Icon, number>()
   function index(icon: Icon) {
     const existing = indices.get(icon)
     if (existing !== undefined) return existing
-    const { id, name, svg, codepoint, marked = false } = icon
+    const { id, name, svg, codepoint, markSetIds, tags, note } = icon
     indices.set(icon, icons.length)
-    return icons.push({ id, name, svg, codepoint, marked }) - 1
+    return icons.push({ id, name, svg, codepoint, markSetIds, tags, note }) - 1
   }
   const history = {
     current,
-    nodes: nodes.map(({ parent, redo, icons }) => ({ parent, redo, order: icons.map(index) })),
-  }
-  const codepoints: Project['codepoints'] = {}
-  for (const [key, owner] of Object.entries(project.codepoints)) {
-    if (/^[1-9]\d*$/.test(key) && typeof owner === 'string') codepoints[Number(key)] = owner
+    nodes: nodes.map(({ parent, redo, icons, markSets }) => ({ parent, redo, order: icons.map(index), markSets })),
   }
   return {
-    kind: 'iconkiln.project', version: 1,
+    kind: 'iconkiln.project', version: 2,
     project: {
       sourceId: project.sourceId ?? project.id, name: project.name, color: colorOf(project).id,
-      exportSettings: { scope, prefix, suffix, codepointSuffix, perIconClass },
-      codepoints, order: project.icons.map(index),
+      exportSettings: project.exportSettings ?? defaultExportSettings,
+      codepoints: project.codepoints, order: project.icons.map(index), activeMarkSetId: project.activeMarkSetId,
     },
     icons, history,
   }

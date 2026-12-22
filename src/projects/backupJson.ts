@@ -1,5 +1,15 @@
 export class BackupIssue extends Error {}
 
+export function check(condition: unknown, issue: string): asserts condition {
+  if (!condition) throw new BackupIssue(issue)
+}
+
+export function fields(value: unknown, keys: string[], where: string) {
+  const valid = value && typeof value === 'object' && !Array.isArray(value)
+    && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key))
+  check(valid, where + '的字段缺失或不受支持。')
+}
+
 // 以每次可回到的图标数量计算展开开销。保留全部分支和位置，绝不裁剪历史来满足预算。
 export function checkHistoryBudget(orders: unknown[]) {
   let entries = 0

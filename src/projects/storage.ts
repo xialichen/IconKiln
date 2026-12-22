@@ -1,3 +1,5 @@
+import { BackupIssue } from './backupJson'
+import { upgradeStoredV1 } from './upgradeV1'
 import { restoreGraphicVersions } from './history'
 import { createProject, type Project } from './project'
 
@@ -11,9 +13,10 @@ let outdated = false
 
 function openDatabase() {
   return new Promise<{ db: IDBDatabase; firstVisit: boolean }>((resolve, reject) => {
-    const request = indexedDB.open('iconkiln', 1)
+    const request = indexedDB.open('iconkiln', 2)
     let firstVisit = false
     let upgrading = false
+    let issue = ''
     let blocked = false
     request.onblocked = () => {
       blocked = true
@@ -25,12 +28,27 @@ function openDatabase() {
       firstVisit = event.oldVersion === 0
       upgrading = !firstVisit
       if (firstVisit) request.result.createObjectStore('projects', { keyPath: 'id' })
+      if (event.oldVersion === 1) {
+        // 与结构版本一同提交，避免旧页把新标记覆盖成单个布尔值。
+        const entries = request.transaction!.objectStore('projects').openCursor()
+        entries.onsuccess = () => {
+          const cursor = entries.result
+          if (!cursor) return
+          try {
+            cursor.update(upgradeStoredV1(cursor.value))
+            cursor.continue()
+          } catch (error) {
+            issue = error instanceof BackupIssue ? error.message : '无法完整迁移旧项目。'
+            request.transaction!.abort()
+          }
+        }
+      }
     }
     request.onerror = () => {
       if (request.error?.name === 'VersionError') {
         outdated = true
         reject(new DatabaseUpgrade())
-      } else if (upgrading) reject(new DatabaseUpgrade('数据库升级中断。已保留原有项目，请重试。'))
+      } else if (upgrading) reject(new DatabaseUpgrade('数据库升级中断。' + issue + '已保留原有项目，请重试。'))
       else reject(request.error)
     }
     request.onsuccess = () => {

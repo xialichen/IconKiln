@@ -97,8 +97,8 @@ test('两万枚图标保留五十步标记，完整备份后能再次恢复所�
   data.history = {
     current: 50,
     nodes: Array.from({ length: 51 }, (_, step) => {
-      if (step) order[step - 1] = data.icons.push({ ...data.icons[step - 1], marked: true }) - 1
-      return { parent: step ? step - 1 : null, redo: step === 50 ? null : step + 1, order: [...order] }
+      if (step) order[step - 1] = data.icons.push({ ...data.icons[step - 1], markSetIds: ['default'] }) - 1
+      return { markSets: data.history.nodes[0].markSets, parent: step ? step - 1 : null, redo: step === 50 ? null : step + 1, order: [...order] }
     }),
   }
   data.project.order = order
@@ -108,7 +108,7 @@ test('两万枚图标保留五十步标记，完整备份后能再次恢复所�
   await expect(page.getByRole('row', { name: /恢复副本/ })).toContainText('20000 枚图标', { timeout: 15_000 })
   const output = await download(page, 'full.json', copyName)
   expect(output.data.history.nodes.map(node => node.order.length)).toEqual(Array(51).fill(20_000))
-  expect(output.data.icons.filter(icon => icon.marked)).toHaveLength(50)
+  expect(output.data.icons.filter(icon => icon.markSetIds.includes('default'))).toHaveLength(50)
   expect(output.data.project.codepoints[0xf001]).toBe(retired.id)
   await page.getByLabel('选择项目备份').setInputFiles(output.path)
   await expect(page.getByRole('table').getByRole('link')).toHaveCount(3, { timeout: 15_000 })
@@ -130,7 +130,7 @@ test('区分文件过大、历史展开超限和 JSON 损坏，定位出错步�
   await expect(page.getByRole('alert')).toContainText('128 MiB')
   data.history.nodes[0].order = [0]
   data.history.nodes[1].order = Array(1_000_000).fill(0)
-  data.history.nodes.push({ parent: 1, redo: null, order: Array(1_000_000).fill(0) })
+  data.history.nodes.push({ markSets: data.history.nodes[0].markSets, parent: 1, redo: null, order: Array(1_000_000).fill(0) })
   await reject(page, JSON.stringify(data), /历史 #2.*展开.*200 万/)
   await reject(page, '{"kind":"x",}', /JSON.*语法.*位置 13/)
   await reject(page, text.replace('home', '\\ud800'), /JSON.*Unicode.*位置/)
@@ -214,8 +214,8 @@ test('模拟后续格式逐版迁移，每步检查结构和内容等价，失�
   await page.goto('/')
   const { data, path, text } = await withBranches(page)
   const { project, ...rest } = data
-  const v2 = JSON.stringify({ ...rest, version: 2, metadata: project })
-  await reject(page, v2, /新版/)
+  const v3 = JSON.stringify({ ...rest, version: 3, metadata: project })
+  await reject(page, v3, /新版/)
 
   // 单独启动使用模拟版本的工作台。仍从项目列表操作，不变更本机数据库版本。
   const { createServer } = await import('vite')
@@ -230,9 +230,9 @@ test('模拟后续格式逐版迁移，每步检查结构和内容等价，失�
     await page.goto(server.resolvedUrls!.local[0])
     await list(page)
     for (const [name, reason] of [
-      ['中间版本损坏', /v1.*v2.*码位/],
-      ['末版改动历史', /v2.*v3.*重做/],
-      ['末版改动标记', /v2.*v3.*内容不一致/],
+      ['中间版本损坏', /v2.*v3.*码位/],
+      ['末版改动历史', /v3.*v4.*重做/],
+      ['末版改动标记', /v3.*v4.*内容不一致/],
     ] as const) {
       const file = test.info().outputPath(name + '.json')
       const contents = JSON.stringify({ ...data, project: { ...project, name } })
@@ -250,10 +250,67 @@ test('模拟后续格式逐版迁移，每步检查结构和内容等价，失�
     expect(copy.data).toEqual({ ...data, project: { ...project, name: copyName } })
     expect(await readFile(path, 'utf8')).toBe(text)
     await page.getByLabel('选择项目备份').setInputFiles({
-      name: 'test-v2.json', mimeType: 'application/json', buffer: Buffer.from(v2),
+      name: 'test-v3.json', mimeType: 'application/json', buffer: Buffer.from(v3),
     })
     await expect(page.getByRole('row', { name: /恢复副本 2/ })).toContainText('24 枚图标')
   } finally {
     await server.close()
   }
+})
+
+test('v2 任意分支的整理信息或当前标记集失效时拒绝整份备份，原项目不变', async ({ page }) => {
+  await page.goto('/')
+  const { data, text } = await withBranches(page)
+  const branch = data.history.nodes[3]
+  const alternate = data.icons[branch.order[24]]
+  const check = (reason: RegExp) => reject(page, JSON.stringify(data), reason)
+  alternate.tags = ['首页', '首页']
+  await check(/图标表.*标签/)
+  alternate.tags = ['']
+  await check(/图标表.*标签/)
+  alternate.tags = []
+  Object.assign(alternate, { note: 3 })
+  await check(/图标表.*备注/)
+  alternate.note = ''
+  alternate.markSetIds = ['default', 'default']
+  await check(/图标表.*标记/)
+  alternate.markSetIds = ['default']
+  branch.markSets[0].id = crypto.randomUUID()
+  await check(/历史 #3.*标记集/)
+  branch.markSets[0].id = 'default'
+  branch.markSets.push({ id: 'default', name: '重复' })
+  await check(/历史 #3.*标记集/)
+  branch.markSets.pop()
+  data.project.activeMarkSetId = crypto.randomUUID()
+  await check(/当前标记集/)
+  await page.reload()
+  expect((await download(page, 'after.json')).text).toBe(text)
+})
+
+test('v1 中的错误标记、越版字段和旧分支的码位问题不能在迁移时被掩盖', async ({ page }) => {
+  await page.goto('/')
+  await add(page, ['kept'])
+  await list(page)
+  const { text } = await download(page)
+  const source = await readFile('tests/fixtures/legacy-project.json', 'utf8')
+  const data = JSON.parse(source)
+  const old = data.icons[4]
+  const check = (issue: RegExp) => reject(page, JSON.stringify(data), issue)
+  data.icons[4] = { ...old, marked: 'false' }
+  await check(/图标表第 5 项.*标记/)
+  data.icons[4] = { ...old, tags: ['不应丢失'] }
+  await check(/图标表第 5 项.*字段/)
+  data.icons[4] = { ...old, codepoint: 0xf001 }
+  await check(/码位归属/)
+  data.icons[4] = old
+  data.history.nodes[4].markSets = []
+  await check(/历史 #4.*字段/)
+  delete data.history.nodes[4].markSets
+  data.project.activeMarkSetId = 'invalid'
+  await check(/项目.*字段/)
+  delete data.project.activeMarkSetId
+  delete data.project.codepoints[0xf003]
+  await check(/码位归属/)
+  await page.reload()
+  expect((await download(page, 'after.json')).text).toBe(text)
 })

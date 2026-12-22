@@ -19,12 +19,15 @@ export function ExportSvg({ project, selected, onEdit }: {
   const [packing, setPacking] = useState(0)
   const [failed, setFailed] = useState(false)
   const settings = project.exportSettings ?? defaultExportSettings
+  const { activeMarkSetId } = project
+  const markedScope = settings.scope === 'marked' || settings.scope === 'unmarked'
+  const markSet = project.markSets.find(set => set.id === activeMarkSetId)!
   const ranges = useMemo(() => ({
     all: project.icons,
     selected: project.icons.filter(icon => selected.has(icon.id)),
-    marked: project.icons.filter(icon => icon.marked),
-    unmarked: project.icons.filter(icon => !icon.marked),
-  }), [project.icons, selected])
+    marked: project.icons.filter(icon => icon.markSetIds.includes(activeMarkSetId)),
+    unmarked: project.icons.filter(icon => !icon.markSetIds.includes(activeMarkSetId)),
+  }), [project.icons, selected, activeMarkSetId])
   const icons = ranges[settings.scope]
   const { entries, conflicts, caseConflicts } = useMemo(() => planSvg(icons, settings), [icons, settings])
 
@@ -50,6 +53,7 @@ export function ExportSvg({ project, selected, onEdit }: {
         {project.icons.length > 0 && (
           <button className="lib-action export-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
             <SlidersHorizontal size={16} aria-hidden />导出设置
+            {markedScope && <span className="export-set" title={markSet.name}>{markSet.name}</span>}
             <span>{labels[settings.scope]} {icons.length}</span>
             <ChevronDown size={15} aria-hidden />
           </button>
@@ -74,7 +78,7 @@ export function ExportSvg({ project, selected, onEdit }: {
                 </label>
               ))}
             </div>
-            <p>勾选仅在本页有效，标记和导出设置随项目保存。</p>
+            <p>标记范围按「{markSet.name}」计算。选区仅在本页有效，标记和导出设置随项目保存。</p>
             <h3>SVG 文件名</h3>
             <div className="export-names">
               <label>文件名前缀

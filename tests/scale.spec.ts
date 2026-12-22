@@ -172,7 +172,7 @@ test('千枚常规图标可批量入库、重开、查改、备份恢复并完�
     () => download(page, '下载项目备份', 'backup.json'))
   const data = JSON.parse(await readFile(output('backup.json'), 'utf8'))
   expect(data.project.order.map((index: number) => data.icons[index])).toEqual(expected.map((icon, i) => ({
-    ...icon, id: data.project.codepoints[icon.codepoint], marked: i === 0,
+    ...icon, id: data.project.codepoints[icon.codepoint], markSetIds: i === 0 ? ['default'] : [], tags: [], note: '',
   })))
   const restore = await measure('恢复', page.getByText(/正在检查项目备份|正在检查图形/), async () => {
     await page.getByLabel('选择项目备份').setInputFiles(output('backup.json'))

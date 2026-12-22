@@ -150,7 +150,10 @@ export function Library({ project, onEdit, currentId, setCurrentId, selected, se
   }
 
   function mark(target: Icon) {
-    onEdit?.(updateIcon(project, target, { marked: !target.marked }).project)
+    const id = project.activeMarkSetId
+    const markSetIds = target.markSetIds.includes(id)
+      ? target.markSetIds.filter(set => set !== id) : [...target.markSetIds, id]
+    onEdit?.(updateIcon(project, target, { markSetIds }).project)
   }
 
   function update(change: Pick<Icon, 'name'> | Pick<Icon, 'svg'>) {
@@ -198,9 +201,9 @@ export function Library({ project, onEdit, currentId, setCurrentId, selected, se
                 <input type="checkbox" aria-label={'选中 ' + icon.name}
                   checked={selected.has(icon.id)} onChange={() => select(icon.id)} />
               </label>
-              <button className="icon-mark" aria-pressed={!!icon.marked} aria-label={'标记 ' + icon.name}
-                title={icon.marked ? '取消标记' : '标记，随项目保存'} disabled={!onEdit} onClick={() => mark(icon)}>
-                <Flag size={15} fill={icon.marked ? 'currentColor' : 'none'} aria-hidden />
+              <button className="icon-mark" aria-pressed={icon.markSetIds.includes(project.activeMarkSetId)} aria-label={'标记 ' + icon.name}
+                title={icon.markSetIds.includes(project.activeMarkSetId) ? '取消标记' : '标记，随项目保存'} disabled={!onEdit} onClick={() => mark(icon)}>
+                <Flag size={15} fill={icon.markSetIds.includes(project.activeMarkSetId) ? 'currentColor' : 'none'} aria-hidden />
               </button>
             </div>
           ))}

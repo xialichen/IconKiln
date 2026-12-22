@@ -59,7 +59,7 @@ export function applyImport(project: Project, plan: ImportItem[]) {
     const id = crypto.randomUUID()
     currentId = id
     codepoints[codepoint] = id
-    icons.push({ id, name: item.name, svg: item.svg, codepoint })
+    icons.push({ id, name: item.name, svg: item.svg, codepoint, markSetIds: [], tags: [], note: '' })
   }
   return { project: { ...project, icons, codepoints }, currentId }
 }

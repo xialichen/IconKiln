@@ -1,4 +1,4 @@
-import type { Icon, Project } from './project'
+import type { Icon, MarkSet, Project } from './project'
 
 export const historyLimit = 50
 
@@ -7,6 +7,7 @@ export interface HistoryNode {
   parent: number | null
   redo: number | null
   icons: Icon[]
+  markSets: MarkSet[]
 }
 
 export interface ProjectHistory {
@@ -15,11 +16,16 @@ export interface ProjectHistory {
 }
 
 export function historyOf(project: Project): ProjectHistory {
-  return project.history ?? { current: 0, nodes: [{ parent: null, redo: null, icons: project.icons }] }
+  const { icons, markSets } = project
+  return project.history ?? { current: 0, nodes: [{ parent: null, redo: null, icons, markSets }] }
 }
 
-// v1 备份与旧项目只记录图标表及历史引用。在刚读出的副本上沿父节点补齐版本。
-// 每次改名或标记都只改一项元数据。图形、名称、标记全相同却另有一条记录时，
+export function sameList(a: string[], b: string[]) {
+  return a === b || (a.length === b.length && a.every((item, i) => item === b[i]))
+}
+
+// 备份与旧项目只记录图标表及历史引用。在刚读出的副本上沿父节点补齐版本。
+// 图形、名称和整理信息全相同却另有一条记录时，
 // 用户曾明确换入相同的 SVG。用历史位置区分它，确保两个标签页读到同一个版本。
 export function restoreGraphicVersions(project: Project) {
   const { nodes } = historyOf(project)
@@ -32,7 +38,9 @@ export function restoreGraphicVersions(project: Project) {
       byId ??= new Map(previous.map(item => [item.id, item]))
       const before = byId.get(icon.id)
       if (!before || before === icon) return
-      if (before.svg !== icon.svg || (before.name === icon.name && !!before.marked === !!icon.marked)) {
+      const sameMetadata = before.name === icon.name && before.note === icon.note &&
+        sameList(before.markSetIds, icon.markSetIds) && sameList(before.tags, icon.tags)
+      if (before.svg !== icon.svg || sameMetadata) {
         icon.graphicId = icon.id + ':' + step
       } else if (before.graphicId) icon.graphicId = before.graphicId
     })
@@ -61,13 +69,13 @@ function recent(nodes: HistoryNode[]) {
 
 export function recordEdit(previous: Project, next: Project): Project {
   // 历史切换已经给出了新位置。一次确认只记录一个快照，沿用未改动图标的引用。
-  if (previous.history !== next.history || previous.icons === next.icons) return next
+  if (previous.history !== next.history || (previous.icons === next.icons && previous.markSets === next.markSets)) return next
   const history = historyOf(previous)
   const nodes = history.nodes.slice()
   const parent = history.current
   const current = nodes.length
   nodes[parent] = { ...nodes[parent], redo: current }
-  nodes.push({ parent, redo: null, icons: next.icons })
+  nodes.push({ parent, redo: null, icons: next.icons, markSets: next.markSets })
   const kept = recent(nodes)
   return { ...next, history: { current: kept.length - 1, nodes: kept } }
 }
@@ -82,5 +90,8 @@ export function visit(project: Project, current: number): Project {
     nodes[parent] = { ...nodes[parent], redo: child }
     child = parent
   }
-  return { ...project, icons: nodes[current].icons, history: { current, nodes } }
+  const { icons, markSets } = nodes[current]
+  const activeMarkSetId = markSets.some(set => set.id === project.activeMarkSetId)
+    ? project.activeMarkSetId : markSets[0].id
+  return { ...project, icons, markSets, activeMarkSetId, history: { current, nodes } }
 }
