@@ -283,7 +283,7 @@ test('恢复 v2 后保留当前标记集和各步整理信息，只交付当前�
   nodes[2].markSets.push({ id, name: '内部后台' })
   data.icons[1].markSetIds = [id]
   data.icons[1].tags = ['信封', '消息']
-  data.icons[1].note = '仅内部使用'
+  data.icons[1].note = '仅内部使用\r\n下一版确认'
 
   const clean = await browser.newPage()
   await clean.goto('/')
@@ -296,6 +296,11 @@ test('恢复 v2 后保留当前标记集和各步整理信息，只交付当前�
   await link.click()
   await expect(button(clean, '标记 home')).toHaveAttribute('aria-pressed', 'false')
   await expect(button(clean, '标记 mail')).toHaveAttribute('aria-pressed', 'true')
+  await button(clean, '查看 mail').click()
+  await expect(button(clean, '移除标签 信封')).toBeVisible()
+  const note = clean.getByRole('textbox', { name: '备注' })
+  await expect(note).toHaveValue('仅内部使用\n下一版确认')
+  await note.press('Tab')
   await expect(clean.getByRole('button', { name: /导出设置/ })).toContainText('内部后台')
   await openExport(clean)
   const pending = clean.waitForEvent('download')

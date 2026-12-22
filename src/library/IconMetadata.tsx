@@ -52,7 +52,8 @@ export function IconMetadata({ icon: { tags, note }, onEdit }: {
       <textarea key={note} id="icon-note" aria-describedby="note-hint" rows={2} placeholder="记录使用场景或修改说明"
         readOnly={!onEdit} defaultValue={note} onBlur={event => {
           const value = event.currentTarget.value
-          if (value !== note) onEdit?.({ note: value })
+          // 文本框以 LF 读出换行，查看含 CRLF 的备份备注不应改写原文或增加历史。
+          if (value !== note.replace(/\r\n?/g, '\n')) onEdit?.({ note: value })
         }} />
     </div>
   )
