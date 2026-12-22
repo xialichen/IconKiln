@@ -118,6 +118,8 @@ async function backup(page: Page, filename: string) {
   const path = test.info().outputPath(filename)
   await (await pending).saveAs(path)
   await page.getByRole('link', { name: '未命名项目' }).click()
+  // 片段跳转会再触发整页重载。等工作台就绪后再在新文档中创建拖放数据。
+  await expect(page.getByRole('region', { name: '图标库' })).toBeVisible()
   return JSON.parse(await readFile(path, 'utf8'))
 }
 
@@ -196,6 +198,8 @@ for (const button of ['下载字体 ZIP', '下载组合包']) {
     await target.getByRole('button', { name: '标记 home' }).click()
     const before = await backup(target, 'before.json')
     const library = target.getByRole('region', { name: '图标库' })
+    const homeMark = library.getByRole('button', { name: '标记 home', exact: true })
+    await expect(homeMark).toHaveAttribute('aria-pressed', 'true')
     const dataTransfer = await target.evaluateHandle(json => {
       const transfer = new DataTransfer()
       transfer.items.add(new File([json], 'delivery.txt'))
@@ -212,6 +216,7 @@ for (const button of ['下载字体 ZIP', '下载组合包']) {
     await target.reload()
     await verify(target, 'keep', 'U+F001', 'circle')
     await verify(target, 'home', 'U+F002', 'rect')
+    await expect(homeMark).toHaveAttribute('aria-pressed', 'true')
     await verify(target, 'mail', 'U+F003', 'circle')
     const after = await backup(target, 'after.json')
     const current = after.project.order.map((i: number) => after.icons[i])
