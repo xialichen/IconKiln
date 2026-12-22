@@ -1,4 +1,8 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { unzipSync } from 'fflate'
+import { isolateClipboard } from './fixtures/clipboard'
+import { checkDelivery, openExport } from './fixtures/delivery'
 import { addTag, setNote } from './fixtures/iconMetadata'
 import { importSvgFiles } from './fixtures/importSvg'
 
@@ -91,4 +95,46 @@ test('重复标签就地提示且不新增历史，改选时清空未添加的�
   await button(page, '撤销').click()
   await expect(button(page, '移除标签 ' + long)).toHaveCount(0)
   await expect(button(page, '查看 home')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('标签和备注不进入复制内容或组合包，随包 JSON 回导新增的图标不继承整理信息', async ({ page }, info) => {
+  test.setTimeout(60_000)
+  await isolateClipboard(page)
+  await importSvgFiles(page, ['home'])
+  await button(page, '查看 home').click()
+  const details = page.getByRole('region', { name: '图标详情' })
+  const original = await details.getByRole('img').getAttribute('src')
+  const svg = decodeURIComponent(original!.split(',')[1])
+  await addTag(page, '首页')
+  await addTag(page, '房子')
+  await setNote(page, '交付时保留英文')
+  await button(page, '复制 SVG').click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(svg)
+
+  await openExport(page)
+  await button(page, '图标字体').click()
+  await page.getByRole('checkbox', { name: '为每枚图标生成 CSS 类' }).check()
+  const combined = button(page, '下载组合包（SVG + 字体）')
+  await expect(combined).toBeEnabled({ timeout: 30_000 })
+  const download = page.waitForEvent('download')
+  await combined.click()
+  const path = info.outputPath('public.zip')
+  await (await download).saveAs(path)
+  await checkDelivery(page, path, [{ name: 'home', svg, codepoint: 0xf001 }], 'both')
+  const files = unzipSync(await readFile(path))
+  for (const bytes of Object.values(files)) {
+    expect(Buffer.from(bytes).toString('utf8')).not.toMatch(/首页|房子|交付时保留英文/)
+  }
+
+  await button(page, '导入 SVG').click()
+  await page.getByLabel('选择文件').setInputFiles({
+    name: 'icons.json', mimeType: 'application/json', buffer: Buffer.from(files['icons.json']),
+  })
+  await button(page, '确认入库').click()
+  await button(page, '查看 home1').click()
+  await expect(details).toContainText('U+F002')
+  await expect(details.getByRole('button', { name: /^移除标签/ })).toHaveCount(0)
+  await expect(details.getByLabel('备注')).toHaveValue('')
+  await page.getByRole('searchbox', { name: '搜索图标' }).fill('首页')
+  await expect(page.getByRole('button', { name: /^查看 / })).toHaveText(['home'])
 })

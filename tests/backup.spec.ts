@@ -1,3 +1,4 @@
+import { addTag, setNote } from './fixtures/iconMetadata'
 import { openExport } from './fixtures/delivery'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
@@ -350,4 +351,58 @@ test('删除整个选区只记一次实际数量，撤销后备份中的身份�
   expect(restored.project.order).toEqual(data.project.order)
   expect(restored.project.codepoints).toEqual(data.project.codepoints)
   expect(restored.icons).toEqual(data.icons)
+})
+
+test('改名、单枚替换和按名称匹配替换保留各自标签与备注，备份恢复后仍可逐步撤销', async ({ page, browser }) => {
+  await page.goto('/')
+  await add(page, ['home', 'home-outline'])
+  await button(page, '查看 home-outline').click()
+  await addTag(page, '线框')
+  await button(page, '查看 home').click()
+  await addTag(page, '首页')
+  await addTag(page, '房子')
+  await setNote(page, '导航专用')
+  await button(page, '标记 home').click()
+  await button(page, '改名').click()
+  await page.getByLabel('图标名称').fill('house')
+  await button(page, '确认改名').click()
+  await button(page, '替换图形').click()
+  await page.getByLabel('SVG 源码').fill('<svg viewBox="0 0 24 24"><rect width="12" height="12"/></svg>')
+  await button(page, '确认替换').click()
+  await button(page, '导入 SVG').click()
+  await page.getByLabel('选择文件').setInputFiles({
+    name: 'house.svg', mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg viewBox="0 0 24 24"><path d="M0 0L24 0L0 24Z"/></svg>'),
+  })
+  await page.getByLabel('按名称匹配替换').check()
+  await button(page, '确认入库').click()
+  await expect(button(page, '查看 house')).toHaveAttribute('aria-pressed', 'true')
+  await list(page)
+  await rename(page, '导航')
+  const { path, data } = await backup(page, '导航')
+
+  const clean = await browser.newPage()
+  await clean.goto('/')
+  await list(clean)
+  await clean.getByLabel('选择项目备份').setInputFiles(path)
+  expect((await backup(clean, '导航', 'restored.json')).data).toEqual(data)
+  await clean.getByRole('link', { name: '导航' }).click()
+  const search = clean.getByRole('searchbox', { name: '搜索图标' })
+  await search.fill('房子')
+  await button(clean, '查看 house').click()
+  const details = clean.getByRole('region', { name: '图标详情' })
+  for (const [name, shape] of [['house', 'path'], ['house', 'rect'], ['house', 'circle'], ['home', 'circle']]) {
+    await expect(button(clean, '查看 ' + name)).toHaveAttribute('aria-pressed', 'true')
+    await expect(button(clean, '标记 ' + name)).toHaveAttribute('aria-pressed', 'true')
+    await expect(details).toContainText('U+F001')
+    await expect(button(clean, '移除标签 首页')).toBeVisible()
+    await expect(details.getByLabel('备注')).toHaveValue('导航专用')
+    expect(decodeURIComponent((await details.getByRole('img').getAttribute('src'))!)).toContain('<' + shape)
+    if (name === 'house') await button(clean, '撤销').click()
+  }
+  await search.fill('线框')
+  await button(clean, '查看 home-outline').click()
+  await expect(details).toContainText('U+F002')
+  await expect(details.getByLabel('备注')).toHaveValue('')
+  await clean.close()
 })
