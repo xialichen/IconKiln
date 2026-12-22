@@ -69,7 +69,7 @@ export function ExportSvg({ project, scope, open, onClose, onEdit }: {
         <button ref={close} aria-label="收起导出" onClick={onClose}><X size={18} aria-hidden /></button>
       </div>
       <h3>导出范围</h3>
-      <div className="export-scopes">
+      <div className="panel-scopes">
         {scopes.map(scope => (
           <label key={scope}>
             <input type="radio" name="scope" checked={scope === settings.scope} disabled={!onEdit}
@@ -110,7 +110,7 @@ export function ExportSvg({ project, scope, open, onClose, onEdit }: {
       {open && (
         <>
           <h3>SVG 文件名</h3>
-          <div className="export-names">
+          <div className="panel-fields">
             <label>文件名前缀
               <input placeholder="例如 ui-" value={settings.prefix} disabled={!onEdit}
                 onChange={event => change({ prefix: event.target.value })} />

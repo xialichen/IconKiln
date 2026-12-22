@@ -37,7 +37,10 @@ function describe(node: HistoryNode, nodes: HistoryNode[]) {
     const target = changes.length > 1 ? changes.length + ' 枚图标' : icon.name
     return { label: (added ? '标记 ' : '取消标记 ') + target + (set ? ' · ' + set.name : ''), icon }
   }
-  if (changes.length > 1) return { label: '批量更新 ' + changes.length + ' 枚图标', icon }
+  if (changes.length > 1) {
+    const action = original && original.name !== icon.name ? '批量改名 ' : '批量更新 '
+    return { label: action + changes.length + ' 枚图标', icon }
+  }
   if (original && !sameList(original.tags, icon.tags)) {
     return { label: (icon.tags.length > original.tags.length ? '添加标签 · ' : '移除标签 · ') + icon.name, icon }
   }
