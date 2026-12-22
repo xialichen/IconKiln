@@ -4,9 +4,10 @@ export function check(condition: unknown, issue: string): asserts condition {
   if (!condition) throw new BackupIssue(issue)
 }
 
-export function fields(value: unknown, keys: string[], where: string) {
+export function fields(value: unknown, keys: string[], where: string, optional: string[] = []) {
   const valid = value && typeof value === 'object' && !Array.isArray(value)
-    && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key))
+    && Object.keys(value).length === keys.length + optional.filter(key => Object.hasOwn(value, key)).length
+    && keys.every(key => Object.hasOwn(value, key))
   check(valid, where + '的字段缺失或不受支持。')
 }
 

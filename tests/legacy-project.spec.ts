@@ -105,9 +105,9 @@ type LegacyFile = {
 }
 
 // 按旧版 IndexedDB 格式准备项目；图标对象在各步历史中共享。后续只从工作台与下载文件核对。
-async function seedV1(page: Page, source: LegacyFile) {
+async function seedV1(page: Page, source: LegacyFile, withLargeLibrary = false) {
   await page.goto('/THIRD-PARTY.txt')
-  await page.evaluate(({ project, icons, history }) => new Promise<void>((resolve, reject) => {
+  await page.evaluate(({ source: { project, icons, history }, withLargeLibrary }) => new Promise<void>((resolve, reject) => {
     const request = indexedDB.open('iconkiln', 1)
     request.onupgradeneeded = () => {
       const store = request.result.createObjectStore('projects', { keyPath: 'id' })
@@ -117,11 +117,37 @@ async function seedV1(page: Page, source: LegacyFile) {
         ...settings, id, createdAt: 1680000000000, updatedAt: 1720000000000, revision: 12,
         icons: order.map(i => icons[i]), history: { current: history.current, nodes },
       })
+      if (withLargeLibrary) {
+        // 一次入库 40,001 枚，再改 49 次标记，展开后为 2,000,050 条。沿用旧版的对象共享。
+        const all = Array.from({ length: 40_001 }, (_, i) => ({
+          id: crypto.randomUUID(), name: 'icon-' + i, codepoint: 0xf0000 + i, svg: icons[0].svg,
+        }))
+        const steps = [{ parent: null, redo: 1, icons: [] }, ...Array.from({ length: 50 }, (_, i) => ({
+          parent: i, redo: i === 49 ? null : i + 2, icons: [{ ...all[0], marked: !!(i % 2) }, ...all.slice(1)],
+        }))]
+        store.add({
+          ...settings, id: crypto.randomUUID(), name: '大图标库', createdAt: 1680000000000, updatedAt: 1720000000000,
+          revision: 51, codepoints: Object.fromEntries(all.map(icon => [icon.codepoint, icon.id])),
+          icons: steps[50].icons, history: { current: 50, nodes: steps },
+        })
+      }
     }
     request.onerror = () => reject(request.error)
     request.onsuccess = () => { request.result.close(); resolve() }
-  }), source)
+  }), { source, withLargeLibrary })
 }
+
+test('旧库超过备份历史上限时仍可完整升级并打开其他项目，只在下载该库备份时提示超限', async ({ page }) => {
+  const old: LegacyFile = JSON.parse(await readFile(fixture, 'utf8'))
+  await seedV1(page, old, true)
+  await page.goto('/')
+  const large = page.getByRole('row', { name: /大图标库/ })
+  await expect(large).toContainText('40001 枚图标', { timeout: 15_000 })
+  await large.getByRole('button', { name: '下载项目备份' }).click()
+  await expect(large).toContainText(/未下载备份.*历史 #50.*超过 200 万.*已保留全部内容/)
+  await open(page)
+  await expectMarks(page, true, false)
+})
 
 test('旧本机项目按未标记范围交付，保持原身份、停用码位和分支位置', async ({ page }) => {
   const old: LegacyFile = JSON.parse(await readFile(fixture, 'utf8'))
@@ -148,13 +174,45 @@ test('旧本机项目按未标记范围交付，保持原身份、停用码位�
   await expect(page.getByRole('region', { name: '图标详情' })).toContainText('U+F004')
 })
 
+test('本机旧库升级写入中断后，重试能从原版本恢复所有历史分支', async ({ page }) => {
+  const old: LegacyFile = JSON.parse(await readFile(fixture, 'utf8'))
+  await seedV1(page, old)
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('interrupted')) return
+    const update = IDBCursor.prototype.update
+    IDBCursor.prototype.update = function (...args) {
+      const result = update.apply(this, args)
+      sessionStorage.setItem('interrupted', '1')
+      result.addEventListener('success', () => result.transaction!.abort())
+      return result
+    }
+  })
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toContainText(/升级中断.*已保留原有项目/)
+  expect(await page.evaluate(async () => (await indexedDB.databases()).find(db => db.name === 'iconkiln')?.version)).toBe(1)
+  await button(page, '重试').click()
+  const { data } = await backup(page)
+  expect(data.history.current).toBe(old.history.current)
+  expect(data.history.nodes.map(({ markSets, ...node }) => node)).toEqual(old.history.nodes)
+  await open(page)
+  await verifyBranches(page)
+})
+
 test('旧本机项目的非当前分支损坏或缺少停用码位归属时，升级整体回滚并说明原因', async ({ browser }) => {
-  for (const failure of ['码位归属', '历史 #4', '标记'] as const) {
+  for (const failure of [
+    '码位归属', '历史 #4', '标记', '历史 #4 的「mail」图形有误', '无法完整保留库内 SVG',
+    '图标的字段', '历史 #4的字段', '项目的字段',
+  ]) {
     const page = await browser.newPage()
     const old: LegacyFile = JSON.parse(await readFile(fixture, 'utf8'))
     if (failure === '码位归属') delete old.project.codepoints[0xf003]
     if (failure === '历史 #4') old.history.nodes[4].parent = 4
     if (failure === '标记') Object.assign(old.icons[4], { marked: 'false' })
+    if (failure === '历史 #4 的「mail」图形有误') old.icons[4].svg = '<svg/>'
+    if (failure === '无法完整保留库内 SVG') old.icons[4].svg += ' '
+    if (failure === '图标的字段') Object.assign(old.icons[4], { note: '保留此备注', tags: ['首页'] })
+    if (failure === '历史 #4的字段') Object.assign(old.history.nodes[4], { markSets: [] })
+    if (failure === '项目的字段') Object.assign(old.project, { activeMarkSetId: 'web' })
     await seedV1(page, old)
     await page.goto('/')
     await expect(page.getByRole('alert')).toContainText(failure)

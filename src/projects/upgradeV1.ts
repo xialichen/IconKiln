@@ -1,7 +1,7 @@
 import { snapshot, type BackupFile } from './backup'
-import { inspect } from './inspect'
+import { inspect, isId } from './inspect'
 import { check, fields } from './backupJson'
-import { defaultMarkSet, type Icon, type Project } from './project'
+import { defaultMarkSet, projectColors, type Icon, type Project } from './project'
 
 function maintenance(marked: boolean) {
   return { markSetIds: marked ? [defaultMarkSet.id] : [], tags: [], note: '' }
@@ -53,12 +53,27 @@ type OldProject = Omit<Project, 'icons' | 'history' | 'markSets' | 'activeMarkSe
   }
 }
 
-export function upgradeStoredV1(old: OldProject): Project {
+export function upgradeStoredV1(old: OldProject) {
+  // 先验证本机特有字段及旧结构，再填默认值。早期项目没有标色、导出设置或历史。
+  fields(old, ['id', 'name', 'createdAt', 'updatedAt', 'revision', 'icons', 'codepoints'], '项目',
+    ['color', 'sourceId', 'exportSettings', 'history'])
+  check(isId(old.id) && (old.sourceId === undefined || isId(old.sourceId)), '项目标识无效。')
+  check(old.color === undefined || projectColors.some(color => color.id === old.color), '项目颜色无效。')
+  check(Number.isSafeInteger(old.revision) && old.revision > 0, '项目版本无效。')
+  check([old.createdAt, old.updatedAt].every(date =>
+    Number.isSafeInteger(date) && Number.isFinite(new Date(date).getTime())), '项目日期无效。')
+  check(old.exportSettings !== null, '导出设置无效。')
+  if (old.history !== undefined) {
+    fields(old.history, ['current', 'nodes'], '历史')
+    check(Array.isArray(old.history.nodes), '历史记录无效。')
+  }
   // 本机历史使用对象引用，同一图标的不同版本不能按身份合并。
   const converted = new Map<OldIcon, Icon>()
   function upgrade(entry: OldIcon) {
     const found = converted.get(entry)
     if (found) return found
+    fields(entry, ['id', 'name', 'svg', 'codepoint'], '图标', ['marked', 'graphicId'])
+    check(entry.graphicId === undefined || (typeof entry.graphicId === 'string' && entry.graphicId.length), '图形版本无效。')
     const { marked = false, ...rest } = entry
     check(typeof marked === 'boolean', '图标的标记无效。')
     const icon = { ...rest, ...maintenance(marked) }
@@ -70,9 +85,12 @@ export function upgradeStoredV1(old: OldProject): Project {
     ...old, icons: old.icons.map(upgrade), markSets, activeMarkSetId: defaultMarkSet.id,
     history: old.history && {
       current: old.history.current,
-      nodes: old.history.nodes.map(node => ({ ...node, icons: node.icons.map(upgrade), markSets })),
+      nodes: old.history.nodes.map((node, i) => {
+        fields(node, ['parent', 'redo', 'icons'], '历史 #' + i)
+        return { ...node, icons: node.icons.map(upgrade), markSets }
+      }),
     },
   }
-  inspect(snapshot(project))
-  return project
+  const { drawings } = inspect(snapshot(project), 'local')
+  return { project, drawings }
 }

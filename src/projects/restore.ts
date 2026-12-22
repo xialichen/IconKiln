@@ -1,5 +1,4 @@
-import { checkSvgs } from '../svg/check'
-import { inspect } from './inspect'
+import { inspect, verifyDrawings } from './inspect'
 import { createProject, type Project } from './project'
 import { withProjects } from './storage'
 import type { BackupFile } from './backup'
@@ -45,11 +44,11 @@ function checkSame(before: unknown, after: unknown, path = '备份'): void {
 }
 
 function decode(input: unknown, version: number) {
-  if (version === 2) return inspect(input as BackupFile)
+  if (version === 2) return inspect(input as BackupFile, 'backup')
   const format = migrations[version - 3]
   check(format, '缺少 v' + version + ' 备份格式。')
   try {
-    return inspect(format.decode(input))
+    return inspect(format.decode(input), 'backup')
   } catch (error) {
     if (error instanceof BackupIssue) throw error
     throw new BackupIssue('无法解码 v' + version + ' 备份。')
@@ -63,15 +62,7 @@ async function readFile(file: File, progress: Progress) {
   if (versionOf(input) === 1) input = upgradeV1(input)
   const version = versionOf(input)
   let snapshot = decode(input, version)
-  const { drawings } = snapshot
-  const sources = [...drawings.keys()]
-  const checked = await checkSvgs(sources, undefined, done => progress(done, sources.length))
-  sources.forEach((svg, i) => {
-    const result = checked[i]
-    if (result && 'svg' in result && result.svg === svg) return
-    const reason = result && 'error' in result ? result.error : '无法完整保留库内 SVG。'
-    throw new BackupIssue(drawings.get(svg) + '图形有误。' + reason)
-  })
+  await verifyDrawings(snapshot.drawings, progress)
   // 来源的图形已逐一检查。每一步都必须保留完全相同的库内 SVG 及其引用。
   for (let from = version; from <= migrations.length + 1; from++) {
     const step = migrations[from - 2]

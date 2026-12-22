@@ -1,4 +1,5 @@
-import { BackupIssue } from './backupJson'
+import { verifyDrawings } from './inspect'
+import { BackupIssue, check } from './backupJson'
 import { upgradeStoredV1 } from './upgradeV1'
 import { restoreGraphicVersions } from './history'
 import { createProject, type Project } from './project'
@@ -11,12 +12,20 @@ export class DatabaseUpgrade extends Error {
 
 let outdated = false
 
-function openDatabase() {
-  return new Promise<{ db: IDBDatabase; firstVisit: boolean }>((resolve, reject) => {
+function interrupted(error: unknown) {
+  const issue = error instanceof BackupIssue ? error.message : '无法完整迁移旧项目。'
+  return new DatabaseUpgrade('数据库升级中断。' + issue + '已保留原有项目，请重试。')
+}
+
+type Connection = { db: IDBDatabase; firstVisit: boolean }
+
+function openDatabase(verified?: ReadonlyMap<string, string>): Promise<Connection> {
+  return new Promise((resolve, reject) => {
     const request = indexedDB.open('iconkiln', 2)
     let firstVisit = false
     let upgrading = false
-    let issue = ''
+    let issue: unknown
+    let collected: Map<string, string> | undefined
     let blocked = false
     request.onblocked = () => {
       blocked = true
@@ -29,16 +38,29 @@ function openDatabase() {
       upgrading = !firstVisit
       if (firstVisit) request.result.createObjectStore('projects', { keyPath: 'id' })
       if (event.oldVersion === 1) {
-        // 与结构版本一同提交，避免旧页把新标记覆盖成单个布尔值。
+        // 异步绘制不能放在升级事务中。第一次只收集图形，主动回滚后再检查。
+        // 重新取得独占连接时重读全部项目，只提交已逐一验证过的 SVG。
+        const pending = new Map<string, string>()
         const entries = request.transaction!.objectStore('projects').openCursor()
         entries.onsuccess = () => {
           const cursor = entries.result
-          if (!cursor) return
+          if (!cursor) {
+            if (!verified) {
+              collected = pending
+              request.transaction!.abort()
+            }
+            return
+          }
           try {
-            cursor.update(upgradeStoredV1(cursor.value))
+            const { project, drawings } = upgradeStoredV1(cursor.value)
+            for (const [svg, where] of drawings) {
+              if (!verified) pending.set(svg, '「' + project.name + '」' + where)
+              else check(verified.has(svg), '检查期间旧项目的图形已改变。')
+            }
+            if (verified) cursor.update(project)
             cursor.continue()
           } catch (error) {
-            issue = error instanceof BackupIssue ? error.message : '无法完整迁移旧项目。'
+            issue = error
             request.transaction!.abort()
           }
         }
@@ -48,7 +70,9 @@ function openDatabase() {
       if (request.error?.name === 'VersionError') {
         outdated = true
         reject(new DatabaseUpgrade())
-      } else if (upgrading) reject(new DatabaseUpgrade('数据库升级中断。' + issue + '已保留原有项目，请重试。'))
+      } else if (collected && request.error?.name === 'AbortError') {
+        verifyDrawings(collected).then(() => resolve(openDatabase(collected)), error => reject(interrupted(error)))
+      } else if (upgrading) reject(interrupted(issue))
       else reject(request.error)
     }
     request.onsuccess = () => {

@@ -1,10 +1,11 @@
 import { isPrivateCodepoint } from '../library/addIcon'
 import type { BackupFile } from './backup'
-import { check, fields, checkHistoryBudget } from './backupJson'
+import { checkSvgs } from '../svg/check'
+import { BackupIssue, check, fields, checkHistoryBudget } from './backupJson'
 import { historyLimit } from './history'
 import { defaultMarkSet, projectColors, type MarkSet } from './project'
 
-function isId(value: unknown) {
+export function isId(value: unknown) {
   return typeof value === 'string' && /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/.test(value)
 }
 
@@ -12,7 +13,7 @@ function isName(value: unknown) {
   return typeof value === 'string' && value.length > 0 && value === value.trim()
 }
 
-export function inspect(data: BackupFile) {
+export function inspect(data: BackupFile, source: 'backup' | 'local') {
   fields(data, ['kind', 'version', 'project', 'icons', 'history'], '项目备份')
   check(data.kind === 'iconkiln.project' && data.version === 2, '无法还原项目快照。')
   fields(data.project, ['sourceId', 'name', 'color', 'exportSettings', 'codepoints', 'order', 'activeMarkSetId'], '项目')
@@ -26,7 +27,18 @@ export function inspect(data: BackupFile) {
   check(['all', 'selected', 'marked', 'unmarked'].includes(scope) && typeof prefix === 'string'
     && typeof suffix === 'string' && typeof codepointSuffix === 'boolean', '导出设置无效。')
   checkOwnership(data)
-  return { data, ...readHistory(data) }
+  return { data, ...readHistory(data, source) }
+}
+
+export async function verifyDrawings(drawings: Map<string, string>, progress?: (done: number, total: number) => void) {
+  const sources = [...drawings.keys()]
+  const checked = await checkSvgs(sources, undefined, done => progress?.(done, sources.length))
+  sources.forEach((svg, i) => {
+    const result = checked[i]
+    if (result && 'svg' in result && result.svg === svg) return
+    const reason = result && 'error' in result ? result.error : '无法完整保留库内 SVG。'
+    throw new BackupIssue(drawings.get(svg) + '图形有误。' + reason)
+  })
 }
 
 function checkOwnership({ icons, project: { codepoints } }: BackupFile) {
@@ -70,14 +82,14 @@ function checkMarkSets(sets: MarkSet[], where: string) {
   return ids
 }
 
-function readHistory({ history, project, icons }: BackupFile) {
+function readHistory({ history, project, icons }: BackupFile, source: 'backup' | 'local') {
   fields(history, ['current', 'nodes'], '历史')
   const { current, nodes } = history
   check(Array.isArray(nodes) && nodes.length <= historyLimit + 1 && index(current, nodes.length), '历史数量或当前位置无效。')
   const drawings = new Map<string, string>()
   const used = new Set<number>()
   const parents = new Set<number>()
-  checkHistoryBudget(nodes.map(node => node?.order))
+  if (source === 'backup') checkHistoryBudget(nodes.map(node => node?.order))
   const restored = nodes.map((node, step) => {
     const where = '历史 #' + step
     fields(node, ['parent', 'redo', 'order', 'markSets'], where)
@@ -89,6 +101,7 @@ function readHistory({ history, project, icons }: BackupFile) {
     if (parent !== null) parents.add(parent)
     const ids = new Set<string>()
     const names = new Set<string>()
+    check(Array.isArray(order), where + '的图标顺序无效。')
     const state = order.map(i => {
       check(index(i, icons.length), where + '的图标引用无效。')
       const icon = icons[i]

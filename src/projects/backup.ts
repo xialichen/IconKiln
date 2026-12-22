@@ -4,7 +4,6 @@ import { colorOf, defaultExportSettings, type Icon, type Project } from './proje
 
 export function snapshot(project: Project) {
   const { current, nodes } = historyOf(project)
-  checkHistoryBudget(nodes.map(node => node.icons))
   // IndexedDB 保留各步之间的对象引用。未编辑的图标只写一次，顺序由各步单独记录。
   const icons: Omit<Icon, 'graphicId'>[] = []
   const indices = new Map<Icon, number>()
@@ -33,6 +32,7 @@ export function snapshot(project: Project) {
 export type BackupFile = ReturnType<typeof snapshot>
 
 export function downloadBackup(project: Project) {
+  checkHistoryBudget(historyOf(project).nodes.map(node => node.icons))
   const file = encodeBackup(snapshot(project))
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
