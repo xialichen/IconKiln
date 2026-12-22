@@ -11,9 +11,9 @@ const tile = '<svg viewBox="0 0 24 24"><path id="shape" style="fill:orange" d="M
 
 async function librarySvg(page: Page, name: string) {
   await page.getByRole('button', { name: '查看 ' + name, exact: true }).click()
-  const details = page.getByRole('region', { name: '图标详情' })
-  await details.getByRole('button', { name: '复制 SVG' }).click()
-  await expect(details.getByText('已复制')).toBeVisible()
+  const toolbar = page.getByRole('toolbar', { name: '选区' })
+  await toolbar.getByRole('button', { name: '复制 SVG' }).click()
+  await expect(toolbar.getByText('已复制')).toBeVisible()
   return page.evaluate(() => navigator.clipboard.readText())
 }
 

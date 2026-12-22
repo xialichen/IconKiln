@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Check, Copy, Download, Eye, Flag, Layers, ListChecks, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { Check, Download, Eye, Flag, Layers, ListChecks, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { ExportSvg, useExportScope } from '../export/ExportSvg'
 import { changeIcon, updateIcon, type Icon, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
@@ -11,6 +11,7 @@ import { HistoryControls, HistoryPanel } from './HistoryControls'
 import { ImportDialog, ImportReport } from './ImportDialog'
 import { LibrarySearch, useLibrarySearch } from './LibrarySearch'
 import { MarkSetPicker } from './MarkSetPicker'
+import { QuickCopy } from './QuickCopy'
 import { SourceEditor, type SourceSession } from './SourceEditor'
 import { useFileDrop } from './useFileDrop'
 import './library.css'
@@ -87,37 +88,6 @@ function RenameIcon({ name, icons, onRename, onClose }: {
       </div>
       {error && <p id="rename-error" role="alert">{error}</p>}
     </form>
-  )
-}
-
-function CopySvg({ svg }: { svg: string }) {
-  const [status, setStatus] = useState<'idle' | 'copied' | 'manual'>('idle')
-  useEffect(() => {
-    if (status !== 'copied') return
-    const timer = setTimeout(() => setStatus('idle'), 2000)
-    return () => clearTimeout(timer)
-  }, [status])
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(svg)
-      setStatus('copied')
-    } catch {
-      setStatus('manual')
-    }
-  }
-
-  return (
-    <div className="copy-svg" aria-live="polite">
-      {status === 'manual' && (
-        <label>无法写入剪贴板，请手动复制
-          <textarea readOnly value={svg} aria-label="库内 SVG" onFocus={event => event.target.select()} />
-        </label>
-      )}
-      <button className="lib-action" onClick={copy}>
-        {status === 'copied' ? <><Check size={16} aria-hidden />已复制</> : <><Copy size={16} aria-hidden />复制 SVG</>}
-      </button>
-    </div>
   )
 }
 
@@ -277,6 +247,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
             <>
               <SelectionToolbar matches={matches} selection={selection} onShowSelection={() => setQuery(':selected')}>
                 {selectMatches}
+                <QuickCopy selection={selection} />
                 <div className="selection-marks">
                   <button className="lib-action" aria-label={markAction} title={markAction + ' · ' + scope.markSet.name}
                     disabled={!onEdit || !selection.length} onClick={() => mark(selected, !allMarked)}>
@@ -352,7 +323,6 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
                   )}
                 </div>
                 <div className="icon-actions">
-                  <CopySvg key={current.id} svg={current.svg} />
                   <button className="lib-action generation" title="从这枚图标开始一组新候选" disabled={!onEdit} onClick={() => onModify(current)}>
                     <Sparkles size={16} aria-hidden />AI 修改
                   </button>
