@@ -108,12 +108,15 @@ test('替换失败或取消时保留原图，确认替换只改变图形', async
   await expect(details(next).getByRole('img')).toHaveAttribute('src', replacement!)
 })
 
-test('删除可取消，确认后重开能复用名称且原码位永久停用', async ({ page }) => {
+test('单枚被筛掉时删除可取消，确认后重开能复用名称且原码位永久停用', async ({ page }) => {
   await page.goto('/')
   await add(page, 'house')
-  const remove = details(page).getByRole('button', { name: '删除图标' })
+  await page.getByRole('searchbox', { name: '搜索图标' }).fill('mail')
+  const remove = page.getByRole('button', { name: '删除图标' })
   await remove.click({ timeout: 3000 })
   const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('1 枚不在当前搜索结果中')
+  await dialog.getByText('查看删除明细').click({ timeout: 3000 })
   await expect(dialog).toContainText('house')
   await expect(dialog).toContainText('U+F001')
   await dialog.getByRole('button', { name: '取消' }).click()

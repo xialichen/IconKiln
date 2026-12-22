@@ -18,17 +18,34 @@ function codepoint(icon: Icon) {
   return 'U+' + icon.codepoint.toString(16).toUpperCase()
 }
 
-function DeleteIconDialog({ icon, onCancel, onConfirm }: {
-  icon: Icon
+function DeleteIconsDialog({ selection, outsideResults, onCancel, onConfirm }: {
+  selection: Icon[]
+  outsideResults: Set<string>
   onCancel: () => void
   onConfirm: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => { dialog.current?.showModal() }, [])
   return (
-    <dialog ref={dialog} className="delete-icon" aria-labelledby="delete-title" onCancel={onCancel}>
-      <h2 id="delete-title">删除「{icon.name}」？</h2>
-      <p>名称可以再次使用。字体码位 <code>{codepoint(icon)}</code> 将永久停用。</p>
+    <dialog ref={dialog} className="delete-icon" aria-labelledby="delete-title" aria-describedby="delete-warning" onCancel={onCancel}>
+      <h2 id="delete-title">删除 {selection.length} 枚图标？</h2>
+      <p id="delete-warning">{outsideResults.size === selection.length && selection.length > 1
+        ? selection.length + ' 枚均不在当前搜索结果中。'
+        : '其中 ' + outsideResults.size + ' 枚不在当前搜索结果中。'}</p>
+      <details>
+        <summary>查看删除明细</summary>
+        <ul>
+          {selection.map(icon => (
+            <li key={icon.id}>
+              <img src={svgImage(icon.svg)} width={24} height={24} alt="" loading="lazy" />
+              <span>{icon.name}</span>
+              {outsideResults.has(icon.id) && <small>搜索结果外</small>}
+              <code>{codepoint(icon)}</code>
+            </li>
+          ))}
+        </ul>
+      </details>
+      <p>删除后可以整批撤销。名称可以复用，码位仍归原图标。</p>
       <div className="import-actions">
         <button className="lib-action" onClick={onCancel}>取消</button>
         <button className="lib-action danger" onClick={onConfirm}>确认删除</button>
@@ -136,6 +153,8 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
   const [dragStartSelection, setDragStartSelection] = useState<Set<string>>()
   const matches = searchIcons(project, query, dragStartSelection ?? selected)
   const selection = project.icons.filter(icon => selected.has(icon.id))
+  const outsideResults = new Set(selection.map(icon => icon.id))
+  for (const icon of matches) outsideResults.delete(icon.id)
   const current = selection.length === 1 ? selection[0] : undefined
 
   if (!current && right === 'preview') setRight(undefined)
@@ -185,7 +204,8 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
   }
 
   function remove() {
-    onEdit?.({ ...project, icons: project.icons.filter(icon => icon !== current) })
+    if (!onEdit || !selection.length) return
+    onEdit({ ...project, icons: project.icons.filter(icon => !selected.has(icon.id)) })
     setSelected(new Set())
     setDialog(undefined)
   }
@@ -248,6 +268,10 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
                     <X size={14} aria-hidden />清空选区
                   </button>
                 )}
+                <button className="lib-action remove-icon" aria-label="删除图标" title="删除图标"
+                  disabled={!onEdit || !selection.length} onClick={outsideResults.size ? () => setDialog('delete') : remove}>
+                  <Trash2 size={16} aria-hidden />
+                </button>
               </SelectionToolbar>
               <div className="icon-workspace">
                 <IconGrid icons={matches} selected={selected} onSelect={setSelected}
@@ -307,10 +331,6 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
                   <button className="lib-action" disabled={!onEdit} onClick={() => setDialog('replace')}>
                     <Replace size={16} aria-hidden />替换图形
                   </button>
-                  <button className="lib-action remove-icon" aria-label="删除图标" title="删除图标"
-                    disabled={!onEdit} onClick={() => setDialog('delete')}>
-                    <Trash2 size={16} aria-hidden />
-                  </button>
                 </div>
               </>
             )}
@@ -326,8 +346,9 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
         <ImportDialog icons={project.icons} target={current} onCancel={() => setDialog(undefined)}
           onAdopt={([item]) => { if ('svg' in item) update({ svg: item.svg }) }} />
       )}
-      {dialog === 'delete' && current && (
-        <DeleteIconDialog icon={current} onCancel={() => setDialog(undefined)} onConfirm={remove} />
+      {dialog === 'delete' && selection.length > 0 && (
+        <DeleteIconsDialog selection={selection} outsideResults={outsideResults}
+          onCancel={() => setDialog(undefined)} onConfirm={remove} />
       )}
     </section>
   )
