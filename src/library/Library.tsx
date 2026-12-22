@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Check, Copy, LayoutGrid, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { ExportSvg } from '../export/ExportSvg'
 import { updateIcon, type Icon, type Project } from '../projects/project'
@@ -7,6 +7,7 @@ import { applyImport, type ImportItem } from './addIcon'
 import { IconGrid, SelectionToolbar } from './IconGrid'
 import { HistoryControls } from './HistoryControls'
 import { ImportDialog, ImportReport } from './ImportDialog'
+import { SourceEditor } from './SourceEditor'
 import { useFileDrop } from './useFileDrop'
 import './library.css'
 
@@ -110,9 +111,11 @@ interface LibraryProps {
 }
 
 export function Library({ project, onEdit, selected, setSelected, generation, comparing, onModify }: LibraryProps) {
+  const [sourceTarget, setSourceTarget] = useState<Icon>()
   const [dialog, setDialog] = useState<'import' | 'replace' | 'delete' | File[]>()
-  const drop = useFileDrop(files => { if (onEdit && !dialog) setDialog(files) })
+  const drop = useFileDrop(files => { if (onEdit && !dialog && !sourceTarget) setDialog(files) })
   const [report, setReport] = useState<ImportItem[]>()
+  const firstClick = useRef<HTMLButtonElement | null>(null)
   const currentButton = useRef<HTMLButtonElement>(null)
   const [renaming, setRenaming] = useState<string>()
   const selection = project.icons.filter(icon => selected.has(icon.id))
@@ -122,6 +125,17 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
       <Upload size={17} aria-hidden />导入 SVG
     </button>
   )
+
+  // 单击展开详情会使网格换行。第二击可能落在别的图标或操作上，仍按第一击的身份编辑。
+  function openSource(event: MouseEvent<HTMLElement>) {
+    const first = firstClick.current
+    firstClick.current = event.detail === 1 ? (event.target as Element).closest('button') : null
+    if (event.detail !== 2 || !first || first !== currentButton.current || !current || !onEdit) return
+    event.stopPropagation()
+    event.preventDefault()
+    first.focus({ preventScroll: true })
+    setSourceTarget(current)
+  }
 
   function adopt(plan: ImportItem[]) {
     const next = applyImport(project, plan)
@@ -151,7 +165,7 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
   }
 
   return (
-    <section {...drop} className="library" data-comparing={comparing || undefined} aria-label="图标库">
+    <section {...drop} onClickCapture={openSource} className="library" data-comparing={comparing || undefined} aria-label="图标库">
       <div className="library-tools">
         <LayoutGrid size={20} aria-hidden="true" />
         <h2>图标库</h2>
@@ -219,6 +233,10 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
             )}
           </div>
         </>
+      )}
+      {sourceTarget && (
+        <SourceEditor original={sourceTarget} onClose={() => setSourceTarget(undefined)}
+          onReplace={onEdit && current?.id === sourceTarget.id ? svg => update({ svg }) : undefined} />
       )}
       {(dialog === 'import' || Array.isArray(dialog)) && (
         <ImportDialog icons={project.icons} initialFiles={Array.isArray(dialog) ? dialog : undefined}
