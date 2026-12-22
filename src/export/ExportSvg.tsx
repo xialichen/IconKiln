@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Download, X } from 'lucide-react'
 import { MarkSetPicker } from '../library/MarkSetPicker'
 import { defaultExportSettings, isMarked, type ExportSettings, type Icon, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { ExportFont } from './ExportFont'
-import { downloadSvg } from './download'
+import { useSvgDownload } from './useSvgDownload'
 import { planSvg } from './svgFile'
 import './export.css'
 
@@ -42,27 +42,14 @@ export function ExportSvg({ project, scope, open, onClose, onEdit }: {
   onClose: () => void
   onEdit?: (next: Project) => void
 }) {
-  const [packing, setPacking] = useState(0)
-  const [failed, setFailed] = useState(false)
   const close = useRef<HTMLButtonElement>(null)
   useEffect(() => { if (open) close.current?.focus() }, [open])
   const { settings, ranges, icons } = scope
   const { entries, conflicts, caseConflicts } = useMemo(() => planSvg(icons, settings), [icons, settings])
+  const { start, failed, packing } = useSvgDownload(entries, 'svg')
 
   function change(next: Partial<ExportSettings>) {
     onEdit?.({ ...project, exportSettings: { ...settings, ...next } })
-  }
-
-  async function start() {
-    setFailed(false)
-    setPacking(entries.length)
-    try {
-      await downloadSvg(entries, 'svg')
-    } catch {
-      setFailed(true)
-    } finally {
-      setPacking(0)
-    }
   }
 
   // 收起只隐藏面板，保留正在准备或打包的字体工具。

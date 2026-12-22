@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { HardDrive } from 'lucide-react'
+import { useUnloadWarning } from './useUnloadWarning'
 import { Workbench, WorkbenchHeader, type SaveState } from './Workbench'
 import { ModelSession, ModelSettings } from './model/ModelSettings'
 import type { SourceOutcome } from './library/SourceEditor'
@@ -59,15 +60,7 @@ export function App() {
     return () => window.removeEventListener('pageshow', resume)
   }, [])
 
-  useEffect(() => {
-    if (view?.page !== 'workbench' || save === 'saved') return
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault()
-      event.returnValue = true
-    }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [view?.page, save])
+  useUnloadWarning(view?.page === 'workbench' && save !== 'saved')
 
   function showLatest(project: Project) {
     draft.current = null

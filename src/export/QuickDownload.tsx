@@ -1,32 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Download, LoaderCircle } from 'lucide-react'
 import { defaultExportSettings, type Icon } from '../projects/project'
-import { downloadFile, downloadSvg } from './download'
+import { useSvgDownload } from './useSvgDownload'
 import { planSvg } from './svgFile'
 
 export function QuickDownload({ selection }: { selection: Icon[] }) {
   const { entries, conflicts, caseConflicts } = useMemo(() => planSvg(selection, defaultExportSettings), [selection])
-  const [failed, setFailed] = useState(false)
-  const [packing, setPacking] = useState(0)
+  const { start, failed, packing } = useSvgDownload(entries, 'quick')
   const label = packing ? '快速下载 · 正在打包 ' + packing + ' 枚…'
     : entries.length > 1 ? '快速下载 SVG ZIP' : '快速下载 SVG'
-
-  async function start() {
-    setFailed(false)
-    try {
-      if (entries.length === 1) {
-        const [entry] = entries
-        downloadFile(entry.file, new Blob([entry.svg], { type: 'image/svg+xml' }))
-      } else {
-        setPacking(entries.length)
-        await downloadSvg(entries, 'quick')
-      }
-    } catch {
-      setFailed(true)
-    } finally {
-      setPacking(0)
-    }
-  }
 
   return (
     <>

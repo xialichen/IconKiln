@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { Copy, Image, X } from 'lucide-react'
+import { useUnloadWarning } from '../useUnloadWarning'
 import { graphicVersion, updateIcon, type Icon, type Project } from '../projects/project'
 import { checkSources, svgImage, type CheckedSvg } from '../svg/check'
 import { importIcons } from './addIcon'
@@ -46,15 +47,7 @@ export function SourceEditor({ session, original, current, onAdded, onClose }: {
   const [accepted, setAccepted] = useState(false)
   // textarea 读取时统一为 LF，比较时忽略这一差异，库内 SVG 保留原换行。
   const changed = source !== original.svg && source !== original.svg.replace(/\r\n?/g, '\n')
-  useEffect(() => {
-    if (!changed) return
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault()
-      event.returnValue = true
-    }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [changed])
+  useUnloadWarning(changed)
 
   useEffect(() => {
     // 即使浏览器把工作台留在往返缓存，也不保留本页草稿。
