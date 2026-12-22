@@ -16,12 +16,25 @@ function* availableCodepoints(codepoints: Project['codepoints']) {
 
 export type ImportItem = { source: string; name: string; replaceIndex?: number } & CheckedSvg
 
+export function iconNameAllocator(taken: Iterable<string>) {
+  const names = new Set(taken)
+  const suffixes = new Map<string, number>()
+  return (base: string) => {
+    let name = base
+    let suffix = suffixes.get(base) ?? 1
+    while (names.has(name)) name = base + suffix++
+    suffixes.set(base, suffix)
+    names.add(name)
+    return name
+  }
+}
+
 export function planImport(icons: Icon[], items: ImportItem[], match = false): ImportItem[] {
   if (!items.length) return []
   const existing = new Map(icons.map((icon, index) => [icon.name, index]))
   // 匹配替换时只有同批中先通过检查的输入占用名称，失败项不会拦住后续有效输入。
-  const names = new Set(match ? [] : existing.keys())
-  const suffixes = new Map<string, number>()
+  const names = new Set<string>()
+  const reserveName = iconNameAllocator(existing.keys())
   return items.map(item => {
     if ('error' in item) return item
     const base = item.name
@@ -32,12 +45,7 @@ export function planImport(icons: Icon[], items: ImportItem[], match = false): I
       names.add(base)
       return { ...item, replaceIndex: existing.get(base) }
     }
-    let name = base
-    let suffix = suffixes.get(base) ?? 1
-    while (names.has(name)) name = base + suffix++
-    suffixes.set(base, suffix)
-    names.add(name)
-    return { ...item, name }
+    return { ...item, name: reserveName(base) }
   })
 }
 
