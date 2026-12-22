@@ -230,22 +230,285 @@ test('离页前提醒，取消离开保留输入，离开再后退不恢复草�
   await expect(source).toHaveValue(original)
 })
 
-test('另一页已换图，旧页手动编辑不能覆盖更新', async ({ page, context }) => {
-  const { source, replace } = await openEditor(page)
-  await source.fill(home.replace('black', 'red'))
+test('另一页已换图，即使未触发切页检查，也不能确认旧稿覆盖更新', async ({ page }) => {
+  const { editor, source, replace } = await openEditor(page)
+  const draft = home.replace('black', 'red')
+  await source.fill(draft)
   await expect(replace).toBeEnabled()
-  const other = await context.newPage()
-  await other.goto(page.url())
-  await button(other, '查看 home').click()
-  await button(other, '替换图形').click()
-  await other.getByLabel('SVG 源码').fill(home.replace('black', 'blue'))
-  await button(other, '确认替换').click()
-  await expect(other.getByText('已保存到本机')).toBeVisible()
+  const other = await reopen(page)
+  await replaceInLibrary(other, home.replace('black', 'blue'))
 
   await replace.click()
-  await expect(page.getByRole('alert')).toContainText(/版本冲突|图形已更新/)
-  const fresh = await context.newPage()
-  await fresh.goto(page.url())
+  await expect(editor.getByRole('alert')).toContainText('图形已更新')
+  await expect(source).toHaveValue(draft)
+  const fresh = await reopen(page)
+  await checkIcon(fresh, 'home', 'U+F001', 'blue')
   await button(fresh, '查看 home').dblclick()
   await expect(fresh.getByRole('textbox', { name: 'SVG 源码' })).toHaveValue(/stroke="blue"/)
+})
+
+async function twoTabs(page: Page, draft: string) {
+  await isolateClipboard(page)
+  const { source, replace } = await openEditor(page)
+  await source.fill(draft)
+  // Playwright 默认模拟所有页面同时获得焦点。让 Edge 在切回本页时发出真正的 focus。
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+  const other = await page.context().newPage()
+  await other.goto(page.url())
+  await other.bringToFront()
+  const editor = page.getByRole('dialog')
+  return { editor, replace, source: editor.getByRole('textbox', { name: 'SVG 源码' }), other }
+}
+
+async function reopen(page: Page) {
+  const fresh = await page.context().newPage()
+  await fresh.goto(page.url())
+  return fresh
+}
+
+async function checkIcon(page: Page, name: string, codepoint: string, stroke: string) {
+  await button(page, '查看 ' + name).click()
+  const details = page.getByRole('region', { name: '图标详情' })
+  await expect(details).toContainText(codepoint)
+  const svg = decodeURIComponent((await details.getByRole('img').getAttribute('src'))!)
+  expect(svg).toContain('stroke="' + stroke + '"')
+}
+
+test('切回源码编辑时跟随另一页的改名和标记，替换只更新同一码位的图形', async ({ page }) => {
+  const draft = home.replace('black', 'red')
+  const { editor, replace, source, other } = await twoTabs(page, draft)
+  await button(other, '查看 home').click()
+  await button(other, '改名').click()
+  await other.getByLabel('图标名称').fill('house')
+  await button(other, '确认改名').click()
+  await button(other, '标记 house').click()
+  await expect(other.getByText('已保存到本机')).toBeVisible()
+
+  await page.bringToFront()
+  await expect(editor).toHaveAccessibleName(/编辑.*house/)
+  await expect(source).toHaveValue(draft)
+  await replace.click()
+  await expect(editor).toBeHidden()
+  await expect(page.getByText('已保存到本机')).toBeVisible()
+  const fresh = await reopen(page)
+  await checkIcon(fresh, 'house', 'U+F001', 'red')
+  await expect(button(fresh, '标记 house')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('两页同时确认替换，只写入一次，另一页保留完整草稿并停止替换', async ({ page }) => {
+  const { replace, source } = await openEditor(page)
+  const other = await reopen(page)
+  await button(other, '查看 home').dblclick()
+  const confirmations = [replace, button(other, '确认替换')]
+  const drafts = ['red', 'blue'].map(color => '  ' + home.replace('black', color) + '\n')
+  await source.fill(drafts[0])
+  await other.getByRole('textbox', { name: 'SVG 源码' }).fill(drafts[1])
+  await Promise.all(confirmations.map(confirm => expect(confirm).toBeEnabled()))
+  await Promise.all(confirmations.map(confirm => confirm.click()))
+
+  const tabs = [page, other]
+  await expect.poll(async () => Promise.all(tabs.map(tab =>
+    tab.getByRole('dialog').getByRole('alert').isVisible()))).toContain(true)
+  const lost = await page.getByRole('dialog').isVisible() ? 0 : 1
+  const editor = tabs[lost].getByRole('dialog')
+  await expect(editor.getByRole('alert')).toContainText('图形已更新')
+  await expect(editor.getByRole('textbox', { name: 'SVG 源码' })).toHaveValue(drafts[lost])
+  await expect(confirmations[lost]).not.toBeEnabled()
+  await expect(tabs[1 - lost].getByRole('dialog')).toBeHidden()
+
+  const fresh = await reopen(page)
+  await checkIcon(fresh, 'home', 'U+F001', lost === 0 ? 'blue' : 'red')
+  await button(fresh, '撤销').click()
+  await checkIcon(fresh, 'home', 'U+F001', 'black')
+})
+
+async function replaceInLibrary(page: Page, svg: string) {
+  await button(page, '查看 home').click()
+  await button(page, '替换图形').click()
+  await page.getByLabel('SVG 源码').fill(svg)
+  await button(page, '确认替换').click()
+  await expect(page.getByText('已保存到本机')).toBeVisible()
+}
+
+test('切回后可分别复制未完成的草稿和另一页更新的库内 SVG', async ({ page }) => {
+  const draft = '  <svg>\n  <path d="M2\n'
+  const { editor, replace, source, other } = await twoTabs(page, draft)
+  await replaceInLibrary(other, home.replace('black', 'blue'))
+  await button(other, '查看 home').dblclick()
+  const saved = await other.getByRole('textbox', { name: 'SVG 源码' }).inputValue()
+  expect(saved).toContain('stroke="blue"')
+
+  await page.bringToFront()
+  await expect(editor).toContainText('图形已更新')
+  await expect(source).toHaveValue(draft)
+  await expect(replace).not.toBeEnabled()
+  const copied = () => page.evaluate(() => navigator.clipboard.readText())
+  await expect(button(page, '复制草稿')).toBeEnabled()
+  await button(page, '复制草稿').click()
+  await expect.poll(copied).toBe(draft)
+  await editor.getByRole('button', { name: '复制 SVG' }).click()
+  await expect.poll(copied).toBe(saved)
+
+  // 剪贴板受限时也能取回完整的两份原文。
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
+  await editor.getByRole('button', { name: '复制 SVG' }).click()
+  await expect(editor.getByRole('textbox', { name: '库内 SVG' })).toHaveValue(saved)
+  await button(page, '复制草稿').click()
+  await expect(source).toBeFocused()
+  await expect(source).toHaveValue(draft)
+})
+
+test('换入相同 SVG 也阻止旧页替换，另存先检查草稿，再按最新名称和码位入库', async ({ page }) => {
+  const draft = home.replace('black', 'red')
+  const { editor, replace, source, other } = await twoTabs(page, draft)
+  await replaceInLibrary(other, home)
+  await page.bringToFront()
+  await expect(editor).toContainText('图形已更新')
+  await expect(replace).not.toBeEnabled()
+  await expect(source).toHaveValue(draft)
+  const add = editor.getByRole('button', { name: '另存为新图标' })
+  await expect(add).toBeEnabled()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(add).toBeInViewport({ ratio: 1 })
+  await source.fill('<svg')
+  await expect(add).toBeDisabled()
+  await source.fill(home.replace('</svg>', '<script/></svg>'))
+  await expect(editor).toContainText('不支持')
+  await expect(add).toBeDisabled()
+  await source.fill(draft.replace('</svg>', '<image href="https://assets.invalid/badge.png"/></svg>'))
+  await expect(editor.getByRole('checkbox', { name: '采用处理后的图形' })).toBeVisible()
+  await expect(add).toBeDisabled()
+  await source.fill(draft)
+  await expect(add).toBeEnabled()
+
+  // 切回后又有图标入库。另存时必须使用此刻的全库与码位记录。
+  await pasteSvg(other, 'home1', home.replace('black', 'blue'))
+  await add.click()
+  await expect(editor).toBeHidden()
+  await expect(page.getByText('已保存到本机')).toBeVisible()
+  await expect(button(page, '查看 home2')).toHaveAttribute('aria-pressed', 'true')
+  const fresh = await reopen(page)
+  await checkIcon(fresh, 'home', 'U+F001', 'black')
+  await checkIcon(fresh, 'home1', 'U+F002', 'blue')
+  await checkIcon(fresh, 'home2', 'U+F003', 'red')
+})
+
+test('原图标删除后可另存，重建的同名图标不会成为编辑目标', async ({ page }) => {
+  const draft = home.replace('black', 'red')
+  const { editor, replace, source, other } = await twoTabs(page, draft)
+  await button(other, '查看 home').click()
+  await button(other, '删除图标').click()
+  await expect(other.getByText('已保存到本机')).toBeVisible()
+  await page.bringToFront()
+  await expect(editor).toContainText('原图标已删除')
+  await expect(source).toHaveValue(draft)
+  await expect(replace).not.toBeEnabled()
+  const add = editor.getByRole('button', { name: '另存为新图标' })
+  await expect(add).toBeEnabled()
+  const fresh = await reopen(page)
+  await expect(fresh.getByText('0 枚图标')).toBeVisible()
+
+  await other.bringToFront()
+  await pasteSvg(other, 'home', home.replace('black', 'blue'))
+  await page.bringToFront()
+  await expect(editor).toContainText('原图标已删除')
+  await expect(editor.getByRole('button', { name: '复制 SVG' })).toHaveCount(0)
+  await expect(replace).not.toBeEnabled()
+  await expect(source).toHaveValue(draft)
+  await add.click()
+  await expect(editor).toBeHidden()
+  await expect(page.getByText('已保存到本机')).toBeVisible()
+  await fresh.reload()
+  await checkIcon(fresh, 'home', 'U+F002', 'blue')
+  await checkIcon(fresh, 'home1', 'U+F003', 'red')
+})
+
+test('切回后另一页删除整个项目，提交另存时只能取回草稿，项目不会复活', async ({ page }) => {
+  const draft = '  ' + home.replace('black', 'red') + '\n'
+  const { editor, source, other } = await twoTabs(page, draft)
+  await replaceInLibrary(other, home.replace('black', 'blue'))
+  await page.bringToFront()
+  const add = editor.getByRole('button', { name: '另存为新图标' })
+  await expect(add).toBeEnabled()
+
+  await other.goto('/')
+  await button(other, '删除项目').click()
+  await button(other, '确认删除').click()
+  await expect(other.getByText('还没有项目')).toBeVisible()
+  await add.click()
+  await expect(editor).toContainText(/项目已删除|已删除此项目/)
+  await expect(source).toHaveValue(draft)
+  await expect(editor.getByRole('button', { name: /另存|确认替换|复制 SVG|加载最新版/ })).toHaveCount(0)
+  await button(page, '复制草稿').click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(draft)
+  const fresh = await reopen(page)
+  await expect(fresh.getByText('还没有项目')).toBeVisible()
+})
+
+async function interruptNextWrite(page: Page) {
+  // 只中止下一次真实写入，数据从备份和重新打开的工作台核对。
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (...args) {
+      IDBObjectStore.prototype.put = put
+      const request = put.apply(this, args)
+      request.addEventListener('success', () => this.transaction.abort())
+      return request
+    }
+  })
+}
+
+test('先备份未写入的标记，再加载最新版，仍保留草稿并核对图形版本', async ({ page }) => {
+  await page.goto('/')
+  await pasteSvg(page, 'home', home)
+  const other = await reopen(page)
+  await interruptNextWrite(page)
+  await button(page, '标记 home').click()
+  await expect(page.getByRole('alert')).toContainText('保存失败')
+  await button(page, '查看 home').dblclick()
+  const editor = page.getByRole('dialog')
+  const source = editor.getByRole('textbox', { name: 'SVG 源码' })
+  const draft = home.replace('black', 'red')
+  await source.fill(draft)
+  await expect(button(page, '确认替换')).toBeEnabled()
+  await replaceInLibrary(other, home.replace('black', 'blue'))
+
+  await button(page, '确认替换').click()
+  await expect(editor).toContainText('版本冲突')
+  await expect(source).toHaveValue(draft)
+  const file = page.waitForEvent('download')
+  await editor.getByRole('button', { name: '下载项目备份' }).click()
+  const local: BackupFile = JSON.parse(await readFile(await (await file).path(), 'utf8'))
+  expect(local.icons[local.project.order[0]]).toMatchObject({ name: 'home', markSetIds: ['default'] })
+  expect(local.icons.every(icon => icon.svg.includes('stroke="black"'))).toBe(true)
+  await editor.getByRole('button', { name: '加载最新版' }).click()
+  await expect(editor).toContainText('图形已更新')
+  await expect(source).toHaveValue(draft)
+  await expect(button(page, '确认替换')).not.toBeEnabled()
+  await editor.getByRole('button', { name: '另存为新图标' }).click()
+  await expect(editor).toBeHidden()
+  const fresh = await reopen(page)
+  await checkIcon(fresh, 'home', 'U+F001', 'blue')
+  await expect(button(fresh, '标记 home')).toHaveAttribute('aria-pressed', 'false')
+  await checkIcon(fresh, 'home1', 'U+F002', 'red')
+})
+
+test('源码写入中断时保留输入，重试提交这份源码并只产生一步历史', async ({ page }) => {
+  const { editor, source, replace } = await openEditor(page)
+  const draft = home.replace('black', 'red')
+  await source.fill(draft)
+  await interruptNextWrite(page)
+  await replace.click()
+  const retry = editor.getByRole('button', { name: '重试保存' })
+  await expect(retry).toBeEnabled()
+  await expect(source).toHaveValue(draft)
+  const fresh = await reopen(page)
+  await checkIcon(fresh, 'home', 'U+F001', 'black')
+  await retry.click()
+  await expect(editor).toBeHidden()
+  await fresh.reload()
+  await checkIcon(fresh, 'home', 'U+F001', 'red')
+  await button(fresh, '撤销').click()
+  await checkIcon(fresh, 'home', 'U+F001', 'black')
 })

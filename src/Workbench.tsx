@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ChevronRight, CircleAlert, CircleCheck, Folders, LoaderCircle, Sparkles } from 'lucide-react'
 import { importIcons } from './library/addIcon'
 import { CandidatePanel } from './model/CandidatePanel'
+import type { SourceSession } from './library/SourceEditor'
 import { Library } from './library/Library'
 import { graphicVersion, updateIcon, colorOf, type Icon, type Project } from './projects/project'
 
@@ -10,7 +11,8 @@ interface CandidateGroup {
   original?: Icon
 }
 
-export function Workbench({ project, onEdit, refreshCandidates }: {
+export function Workbench({ project, onEdit, refreshCandidates, sourceSession }: {
+  sourceSession: SourceSession
   project: Project
   onEdit?: (next: Project, previous?: Project) => void
   refreshCandidates: () => Promise<Project | undefined>
@@ -69,7 +71,7 @@ export function Workbench({ project, onEdit, refreshCandidates }: {
   )
   return (
     <main className="workbench">
-      <Library project={project} onEdit={onEdit}
+      <Library project={project} sourceSession={sourceSession} onEdit={onEdit}
         selected={selected} setSelected={setSelected} generation={generation}
         comparing={!hidden && groups.length > 0} onModify={begin}>
         {() => groups.map(({ id, original }, index) => (

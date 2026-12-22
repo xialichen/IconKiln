@@ -21,18 +21,27 @@ export async function checkRevision(current: Project) {
   if (latest.revision !== current.revision) throw new ProjectConflict()
 }
 
-export async function saveProject(next: Project): Promise<Project> {
-  const saved = { ...next, updatedAt: Date.now(), revision: next.revision + 1 }
-  // 核对与写入始终在同一事务中，不能依赖之前的只读检查。
-  const conflict = await withProjects<ProjectConflict | null>('readwrite', (store, finish) => {
-    const request = store.get(next.id)
+// 核对和写入共用同一事务。返回 undefined 表示改动不再适用，调用方仍可取回最新版。
+export async function changeProject(id: string, change: (current: Project) => Project | undefined) {
+  type Result = { project: Project; changed: boolean }
+  const result = await withProjects<Result | undefined>('readwrite', (store, finish) => {
+    const request = store.get(id)
     request.onsuccess = () => {
-      if (!request.result) return finish(new ProjectConflict('deleted'))
-      if (request.result.revision !== next.revision) return finish(new ProjectConflict())
-      store.put(saved)
-      finish(null)
+      const current: Project | undefined = request.result
+      if (!current) return finish(undefined)
+      const next = change(current)
+      if (!next) return finish({ project: current, changed: false })
+      const project = { ...next, updatedAt: Date.now(), revision: current.revision + 1 }
+      store.put(project)
+      finish({ project, changed: true })
     }
   })
-  if (conflict) throw conflict
-  return saved
+  if (!result) throw new ProjectConflict('deleted')
+  return result
+}
+
+export async function saveProject(next: Project): Promise<Project> {
+  const result = await changeProject(next.id, current => current.revision === next.revision ? next : undefined)
+  if (!result.changed) throw new ProjectConflict()
+  return result.project
 }
