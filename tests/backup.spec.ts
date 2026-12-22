@@ -93,7 +93,6 @@ test('干净 Edge 恢复后按标记和码位后缀交付，重做、切分支�
   await add(page, ['gone'])
   await button(page, '查看 gone').click()
   await button(page, '删除图标').click()
-  await button(page, '确认删除').click()
   await add(page, ['branch'])
   await button(page, '撤销').click()
   await add(page, ['redo'])
@@ -308,4 +307,43 @@ test('恢复 v2 后保留当前标记集和各步整理信息，只交付当前�
   await list(clean)
   expect((await backup(clean, '维护组', 'copy.json')).data).toEqual(data)
   await clean.close()
+})
+
+test('删除整个选区只记一次实际数量，撤销后备份中的身份、顺序、图形、码位及整理信息完整', async ({ page }) => {
+  await page.goto('/')
+  const names = ['arrow-left', 'arrow-right', 'arrow-up', 'arrow-down', 'mail']
+  await add(page, names)
+  await list(page)
+  const { data } = await backup(page, '未命名项目')
+  data.project.name = '箭头'
+  data.icons[0].markSetIds = ['default']
+  data.icons[1].note = '仅供内部使用'
+  data.icons[2].tags = ['方向', '向上']
+  await page.getByLabel('选择项目备份').setInputFiles({
+    name: 'arrows.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
+  })
+  const copy = '箭头（恢复副本）'
+  await page.getByRole('link', { name: copy, exact: true }).click()
+  await button(page, '查看 arrow-left').dragTo(button(page, '查看 arrow-up'))
+  await page.getByRole('searchbox', { name: '搜索图标' }).fill('down | right | up')
+  await expect(page.getByRole('toolbar', { name: '选区' })).toContainText('匹配 3 · 已选 3')
+  await button(page, '删除图标').click()
+  await expect(page.getByRole('dialog', { name: '删除 3 枚图标？' })).toContainText('其中 1 枚不在当前搜索结果中')
+  await button(page, '确认删除').click()
+  await expect(button(page, '删除图标')).toBeDisabled()
+  await button(page, '清空搜索').click()
+  const grid = page.getByRole('button', { name: /^查看 / })
+  await expect(grid).toHaveText(['arrow-down', 'mail'])
+  await button(page, '历史记录').click()
+  const history = page.getByRole('dialog', { name: '历史记录' })
+  await expect(history.getByRole('button', { name: /删除 3 枚图标/ })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await button(page, '撤销').click()
+  await expect(grid).toHaveText(names)
+  await expect(button(page, '标记 arrow-left')).toHaveAttribute('aria-pressed', 'true')
+  await list(page)
+  const { data: restored } = await backup(page, copy, 'restored.json')
+  expect(restored.project.order).toEqual(data.project.order)
+  expect(restored.project.codepoints).toEqual(data.project.codepoints)
+  expect(restored.icons).toEqual(data.icons)
 })

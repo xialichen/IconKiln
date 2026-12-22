@@ -228,7 +228,6 @@ async function update(page: Page) {
   await page.getByLabel('图标名称').press('Enter')
   await button(page, '查看 star').click()
   await button(page, '删除图标').click()
-  await button(page, '确认删除').click()
   await saved(page)
   await add(page, 'star', outlineStar)
   await deliver(page, 'second')

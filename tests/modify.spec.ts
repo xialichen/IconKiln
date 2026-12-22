@@ -376,7 +376,6 @@ test('确认前删除再同名重建，只能另存，不能按旧名称定位�
   const panel = await modify(page)
   await expect(panel.getByRole('button', { name: '替换 home' })).toBeEnabled()
   await page.getByRole('button', { name: '删除图标' }).click()
-  await page.getByRole('button', { name: '确认删除' }).click()
   await add(page, 'home', mail)
   await expect(panel).toContainText('原图标已删除')
   await expect(panel).toContainText('只能另存')

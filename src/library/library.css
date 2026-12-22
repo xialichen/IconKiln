@@ -202,7 +202,21 @@
 .import-svg::backdrop, .delete-icon::backdrop { background: #241f194d }
 .delete-icon h2 { margin-bottom: 12px; overflow-wrap: anywhere; font-size: 19px }
 .delete-icon p { color: var(--muted) }
-.delete-icon code { color: var(--ink) }
+.delete-icon details { margin-block: 16px }
+.delete-icon summary { width: fit-content; color: #a3390f; cursor: pointer; font-weight: 550 }
+.delete-icon ul { max-height: min(36dvh, 280px); overflow: auto; margin: 8px 0 0; padding: 0 }
+.delete-icon li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.delete-icon li span { margin-right: auto; overflow-wrap: anywhere }
+.delete-icon li small { flex: none; color: #a3390f; font-size: 12px }
+.delete-icon code { color: var(--muted) }
+.delete-icon details + p { font-size: 13px }
 .import-title { justify-content: space-between; margin-bottom: 22px }
 .import-title h2 { margin: 0; font-size: 19px; overflow-wrap: anywhere }
 .import-title button { color: var(--muted); border: none; padding: 6px; min-height: 30px }

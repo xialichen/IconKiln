@@ -11,7 +11,9 @@ function describe(node: HistoryNode, nodes: HistoryNode[]) {
   const after = node.icons
   if (after.length < before.length) {
     const icon = before.find((item, index) => item.id !== after[index]?.id)!
-    return { label: '删除 ' + icon.name, icon }
+    const count = before.length - after.length
+    const label = '删除 ' + count + ' 枚图标' + (count === 1 ? ' · ' + icon.name : '')
+    return { label, icon }
   }
   const changes = after.filter((icon, index) => {
     const original = before[index]

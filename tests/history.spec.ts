@@ -42,8 +42,10 @@ test('入库、替换、改名、删除逐步撤销和重做，浏览和取消�
   await page.getByLabel('SVG 源码').fill(square)
   await expect(page.getByRole('img', { name: '替换预览' })).toBeVisible()
   await button(page, '取消').click()
-  await button(page, '删除图标').click()
-  await button(page, '确认删除').click()
+  const remove = page.getByRole('toolbar', { name: '选区' }).getByRole('button', { name: '删除图标' })
+  await expect(remove).toBeEnabled()
+  await remove.click()
+  await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.getByText('0 枚图标')).toBeVisible()
 
   const undo = button(page, '撤销')
