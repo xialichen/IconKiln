@@ -6,7 +6,7 @@ import { ProjectList } from './projects/ProjectList'
 import { BackupButton } from './projects/BackupButton'
 import { recordEdit, restoreGraphicVersions } from './projects/history'
 import { createProject, projectUrl, type Project } from './projects/project'
-import { checkRevision, latestProject, ProjectConflict, saveProject } from './projects/save'
+import { changeProject, checkRevision, latestProject, ProjectConflict, saveProject } from './projects/save'
 import { addProject, DatabaseUpgrade, enter, type Destination } from './projects/storage'
 
 const warning = {
@@ -89,7 +89,7 @@ export function App() {
     }
   }
 
-  async function refreshCandidates() {
+  async function refreshProject(sourceEditor = false) {
     const pending = queue.current
     if (view?.page !== 'workbench') return
     if (!pending) return save === 'temporary' || save === 'failed' ? view.project : undefined
@@ -99,7 +99,8 @@ export function App() {
       if (pending !== queue.current) return
       if (latest.revision === current.revision) return draft.current ?? current
       // 只同步没有本页改动的项目，不在用户确认其他操作时切走底稿。
-      if (draft.current || document.querySelector('dialog[open]') || document.activeElement instanceof HTMLInputElement) {
+      const editing = document.querySelector('dialog[open]') || document.activeElement instanceof HTMLInputElement
+      if (draft.current || (!sourceEditor && editing)) {
         throw new ProjectConflict()
       }
       showLatest(latest)
@@ -118,13 +119,37 @@ export function App() {
     if (save !== 'failed' && save !== 'temporary') persist(project)
   }
 
+  async function commitSource(change: (current: Project) => Project | undefined) {
+    const previous = queue.current
+    if (view?.page !== 'workbench' || !canEdit) return false
+    if (save === 'temporary' || save === 'failed') {
+      const current = await refreshProject(true)
+      if (!current) return false
+      const next = change(current)
+      if (next) edit(next, current)
+      return !!next
+    }
+    if (!previous) return false
+    // 编辑器保留原始输入，直到写入事务确认。版本不符时只接收新版，不记录草稿。
+    const result = previous.then(current => changeProject(current.id, latest => {
+      const next = change(restoreGraphicVersions(latest))
+      return next && recordEdit(latest, next)
+    }))
+    trackSave(result.then(({ project }) => project))
+    return result.then(({ changed }) => changed, () => false)
+  }
+
   function persist(project: Project) {
     if (!queue.current && (lastSaved.current || save !== 'failed')) return
-    setSave('pending')
     // 只有首次建库回滚时重试新增。已打开的项目绝不能在重试时重新创建。
     const pending = queue.current
       ? queue.current.then(previous => saveProject({ ...project, revision: previous.revision }))
       : addProject(project)
+    trackSave(pending)
+  }
+
+  function trackSave(pending: Promise<Project>) {
+    setSave('pending')
     queue.current = pending
     pending.then(saved => {
       if (!lastSaved.current) history.replaceState(null, '', projectUrl(saved))
@@ -180,7 +205,8 @@ export function App() {
           </div>
         </main>
       ) : <main role="status">正在读取本机项目…</main>)}
-      {view?.page === 'workbench' && <Workbench project={view.project} refreshCandidates={refreshCandidates} onEdit={canEdit ? edit : undefined} />}
+      {view?.page === 'workbench' && <Workbench project={view.project} refreshCandidates={refreshProject}
+        sourceSession={{ refresh: () => refreshProject(true), commit: canEdit ? commitSource : undefined }} onEdit={canEdit ? edit : undefined} />}
       {view?.page === 'list' && <ProjectList projects={view.projects} />}
 
       <footer>

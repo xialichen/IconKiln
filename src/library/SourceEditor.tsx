@@ -1,12 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Image, X } from 'lucide-react'
-import type { Icon } from '../projects/project'
+import { graphicVersion, updateIcon, type Icon, type Project } from '../projects/project'
 import { checkSources, svgImage, type CheckedSvg } from '../svg/check'
 import './source-editor.css'
 
-export function SourceEditor({ original, onReplace, onClose }: {
+export interface SourceSession {
+  refresh: () => Promise<unknown>
+  commit?: (change: (project: Project) => Project | undefined) => Promise<boolean>
+}
+
+export function SourceEditor({ session, original, current, onClose }: {
+  session: SourceSession
+  current?: Icon
   original: Icon
-  onReplace?: (svg: string) => void
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -16,6 +22,19 @@ export function SourceEditor({ original, onReplace, onClose }: {
   useEffect(() => {
     dialog.current?.showModal()
     input.current?.focus()
+  }, [])
+
+  const refresh = useEffectEvent(() => {
+    if (!document.hidden) void session.refresh()
+  })
+  useEffect(() => {
+    refresh()
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [])
 
   const [accepted, setAccepted] = useState(false)
@@ -57,15 +76,24 @@ export function SourceEditor({ original, onReplace, onClose }: {
   const result = checked && 'svg' in checked ? checked : undefined
   const preview = changed ? result?.svg : original.svg
 
-  const canReplace = result && (!result.warning || accepted) && onReplace
+  const [saving, setSaving] = useState(false)
+  const updated = current && graphicVersion(current) !== graphicVersion(original)
+  const canReplace = !saving && current && !updated && result && (!result.warning || accepted) && session.commit
 
-  function commit() {
-    if (!canReplace) return
-    onReplace(result.svg)
-    close()
+  async function commit() {
+    if (!canReplace || !session.commit) return
+    setSaving(true)
+    const applied = await session.commit(project => {
+      const target = project.icons.find(icon => icon.id === original.id)
+      if (!target || graphicVersion(target) !== graphicVersion(original)) return
+      return updateIcon(project, target, { svg: result.svg }).project
+    })
+    setSaving(false)
+    if (applied) close()
   }
 
   function requestClose() {
+    if (saving) return
     if (changed) discard.current?.showModal()
     else close()
   }
@@ -85,9 +113,10 @@ export function SourceEditor({ original, onReplace, onClose }: {
     <dialog ref={dialog} className="import-svg source-editor" aria-labelledby="source-title"
       onCancel={event => { event.preventDefault(); requestClose() }}>
       <div className="import-title">
-        <h2 id="source-title">编辑「{original.name}」的 SVG 源码</h2>
-        <button aria-label="关闭" onClick={requestClose}><X size={19} /></button>
+        <h2 id="source-title">编辑「{current?.name ?? original.name}」的 SVG 源码</h2>
+        <button aria-label="关闭" disabled={saving} onClick={requestClose}><X size={19} /></button>
       </div>
+      {updated && <p role="alert">图形已更新，不能用旧草稿替换。</p>}
       <div className="source-comparison">
         <figure>
           <div className="icon-preview"><img src={svgImage(original.svg)} alt="原图" /></div>
@@ -101,7 +130,7 @@ export function SourceEditor({ original, onReplace, onClose }: {
         </figure>
       </div>
       <label>SVG 源码
-        <textarea ref={input} rows={7} spellCheck={false} value={source}
+        <textarea ref={input} rows={7} spellCheck={false} value={source} readOnly={saving}
           aria-invalid={!!error} aria-describedby="source-message"
           onChange={event => {
             setAccepted(false)
@@ -115,13 +144,13 @@ export function SourceEditor({ original, onReplace, onClose }: {
         <div className="import-review">
           <p>{result.warning}</p>
           <label>
-            <input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} />
+            <input type="checkbox" checked={accepted} disabled={saving} onChange={event => setAccepted(event.target.checked)} />
             采用处理后的图形
           </label>
         </div>
       )}
       <div className="import-actions">
-        <button className="lib-action" onClick={requestClose}>取消</button>
+        <button className="lib-action" disabled={saving} onClick={requestClose}>取消</button>
         <button className="lib-action primary" disabled={!canReplace} onClick={commit}>确认替换</button>
       </div>
       <dialog ref={discard} className="delete-icon" aria-labelledby="discard-title"

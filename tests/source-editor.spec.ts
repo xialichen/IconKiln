@@ -248,3 +248,79 @@ test('另一页已换图，旧页手动编辑不能覆盖更新', async ({ page,
   await button(fresh, '查看 home').dblclick()
   await expect(fresh.getByRole('textbox', { name: 'SVG 源码' })).toHaveValue(/stroke="blue"/)
 })
+
+async function twoTabs(page: Page, draft: string) {
+  await isolateClipboard(page)
+  const { source, replace } = await openEditor(page)
+  await source.fill(draft)
+  // Playwright 默认模拟所有页面同时获得焦点。让 Edge 在切回本页时发出真正的 focus。
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+  const other = await page.context().newPage()
+  await other.goto(page.url())
+  await other.bringToFront()
+  const editor = page.getByRole('dialog')
+  return { editor, replace, source: editor.getByRole('textbox', { name: 'SVG 源码' }), other }
+}
+
+async function reopen(page: Page) {
+  const fresh = await page.context().newPage()
+  await fresh.goto(page.url())
+  return fresh
+}
+
+async function checkIcon(page: Page, name: string, codepoint: string, stroke: string) {
+  await button(page, '查看 ' + name).click()
+  const details = page.getByRole('region', { name: '图标详情' })
+  await expect(details).toContainText(codepoint)
+  const svg = decodeURIComponent((await details.getByRole('img').getAttribute('src'))!)
+  expect(svg).toContain('stroke="' + stroke + '"')
+}
+
+test('切回源码编辑时跟随另一页的改名和标记，替换只更新同一码位的图形', async ({ page }) => {
+  const draft = home.replace('black', 'red')
+  const { editor, replace, source, other } = await twoTabs(page, draft)
+  await button(other, '查看 home').click()
+  await button(other, '改名').click()
+  await other.getByLabel('图标名称').fill('house')
+  await button(other, '确认改名').click()
+  await button(other, '标记 house').click()
+  await expect(other.getByText('已保存到本机')).toBeVisible()
+
+  await page.bringToFront()
+  await expect(editor).toHaveAccessibleName(/编辑.*house/)
+  await expect(source).toHaveValue(draft)
+  await replace.click()
+  await expect(editor).toBeHidden()
+  await expect(page.getByText('已保存到本机')).toBeVisible()
+  const fresh = await reopen(page)
+  await checkIcon(fresh, 'house', 'U+F001', 'red')
+  await expect(button(fresh, '标记 house')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('两页同时确认替换，只写入一次，另一页保留完整草稿并停止替换', async ({ page }) => {
+  const { replace, source } = await openEditor(page)
+  const other = await reopen(page)
+  await button(other, '查看 home').dblclick()
+  const confirmations = [replace, button(other, '确认替换')]
+  const drafts = ['red', 'blue'].map(color => '  ' + home.replace('black', color) + '\n')
+  await source.fill(drafts[0])
+  await other.getByRole('textbox', { name: 'SVG 源码' }).fill(drafts[1])
+  await Promise.all(confirmations.map(confirm => expect(confirm).toBeEnabled()))
+  await Promise.all(confirmations.map(confirm => confirm.click()))
+
+  const tabs = [page, other]
+  await expect.poll(async () => Promise.all(tabs.map(tab =>
+    tab.getByRole('dialog').getByRole('alert').isVisible()))).toContain(true)
+  const lost = await page.getByRole('dialog').isVisible() ? 0 : 1
+  const editor = tabs[lost].getByRole('dialog')
+  await expect(editor.getByRole('alert')).toContainText('图形已更新')
+  await expect(editor.getByRole('textbox', { name: 'SVG 源码' })).toHaveValue(drafts[lost])
+  await expect(confirmations[lost]).not.toBeEnabled()
+  await expect(tabs[1 - lost].getByRole('dialog')).toBeHidden()
+
+  const fresh = await reopen(page)
+  await checkIcon(fresh, 'home', 'U+F001', lost === 0 ? 'blue' : 'red')
+  await button(fresh, '撤销').click()
+  await checkIcon(fresh, 'home', 'U+F001', 'black')
+})

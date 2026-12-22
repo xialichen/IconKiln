@@ -8,7 +8,7 @@ import { IconGrid, SelectionToolbar } from './IconGrid'
 import { HistoryControls } from './HistoryControls'
 import { ImportDialog, ImportReport } from './ImportDialog'
 import { LibrarySearch, searchIcons } from './LibrarySearch'
-import { SourceEditor } from './SourceEditor'
+import { SourceEditor, type SourceSession } from './SourceEditor'
 import { useFileDrop } from './useFileDrop'
 import './library.css'
 
@@ -102,6 +102,7 @@ function CopySvg({ svg }: { svg: string }) {
 }
 
 interface LibraryProps {
+  sourceSession: SourceSession
   project: Project
   onEdit?: (next: Project) => void
   selected: Set<string>
@@ -111,7 +112,7 @@ interface LibraryProps {
   onModify: (icon: Icon) => void
 }
 
-export function Library({ project, onEdit, selected, setSelected, generation, comparing, onModify }: LibraryProps) {
+export function Library({ project, sourceSession, onEdit, selected, setSelected, generation, comparing, onModify }: LibraryProps) {
   const [sourceTarget, setSourceTarget] = useState<Icon>()
   const [dialog, setDialog] = useState<'import' | 'replace' | 'delete' | File[]>()
   const drop = useFileDrop(files => { if (onEdit && !dialog && !sourceTarget) setDialog(files) })
@@ -247,8 +248,8 @@ export function Library({ project, onEdit, selected, setSelected, generation, co
         </>
       )}
       {sourceTarget && (
-        <SourceEditor original={sourceTarget} onClose={() => setSourceTarget(undefined)}
-          onReplace={onEdit && current?.id === sourceTarget.id ? svg => update({ svg }) : undefined} />
+        <SourceEditor original={sourceTarget} session={sourceSession}
+          current={project.icons.find(icon => icon.id === sourceTarget.id)} onClose={() => setSourceTarget(undefined)} />
       )}
       {(dialog === 'import' || Array.isArray(dialog)) && (
         <ImportDialog icons={project.icons} initialFiles={Array.isArray(dialog) ? dialog : undefined}
