@@ -24,9 +24,10 @@ export function SelectionToolbar({ matches, selection, onShowSelection, children
   )
 }
 
-export function IconGrid({ grid, target, icons, activeMarkSetId, selected, onSelect, onDragChange, onMark, onRename, currentButton, comparing }: {
+export function IconGrid({ grid, target, renamedIndex, icons, activeMarkSetId, selected, onSelect, onDragChange, onMark, onRename, currentButton, comparing }: {
   grid: RefObject<HTMLDivElement | null>
   target?: string
+  renamedIndex?: number
   icons: Icon[]
   activeMarkSetId: string
   selected: Set<string>
@@ -101,9 +102,9 @@ export function IconGrid({ grid, target, icons, activeMarkSetId, selected, onSel
     onSelect(next)
   }
 
-  function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+  function navigate(event: KeyboardEvent<HTMLElement>, index?: number) {
     if (!grid.current || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return
-    if (event.key === 'Enter' && onRename) {
+    if (event.key === 'Enter' && index !== undefined && onRename) {
       event.preventDefault()
       onSelect(new Set([icons[index].id]))
       onRename(icons[index])
@@ -113,14 +114,20 @@ export function IconGrid({ grid, target, icons, activeMarkSetId, selected, onSel
     event.preventDefault()
     const columns = getComputedStyle(grid.current).gridTemplateColumns.split(' ').length
     const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }
-    const next = index + offsets[event.key]
+    const offset = offsets[event.key]
+    // 改名移出搜索后，下一枚已补到原来的位置。等用户按方向键才改变选区。
+    const next = index !== undefined ? index + offset
+      : Math.max(0, Math.min(icons.length - 1, (renamedIndex ?? 0) + offset - Number(offset > 0)))
     if (!icons[next]) return
     grid.current.querySelectorAll<HTMLButtonElement>('.icon-view')[next].focus()
     onSelect(new Set([icons[next].id]))
   }
 
   return (
-    <div ref={grid} className="icon-grid" onPointerDown={startDrag} onPointerMove={moveDrag}
+    <div ref={grid} className="icon-grid" tabIndex={-1} onPointerDown={startDrag} onPointerMove={moveDrag}
+      onKeyDown={event => {
+        if (event.target === event.currentTarget && renamedIndex !== undefined) navigate(event)
+      }}
       onLostPointerCapture={endDrag} onClickCapture={event => {
         if (dragged.current && event.detail) event.stopPropagation()
         else if (icons.length && event.target === event.currentTarget) onSelect(new Set())

@@ -97,6 +97,28 @@ async function drop(target: Locator, files: ReturnType<typeof file>[]) {
   await dataTransfer.dispose()
 }
 
+test('导入面板打开后再向图标库拖入同名文件，重新检查和确认损失，只入库最后一次图形', async ({ page }) => {
+  await page.goto('/')
+  const library = page.getByRole('region', { name: '图标库' })
+  const dialog = page.getByRole('dialog')
+  const accept = dialog.getByRole('checkbox', { name: /采用「home」/ })
+  const match = dialog.getByRole('checkbox', { name: '按名称匹配替换' })
+  const confirm = dialog.getByRole('button', { name: '确认入库' })
+  const badge = '<image href="https://assets.invalid/badge.svg" width="6" height="6"/>'
+  const withBadge = (svg: string) => file('home', svg.replace('</svg>', badge + '</svg>'))
+  await drop(library, [withBadge(circle)])
+  await match.check()
+  await accept.check()
+  await expect(confirm).toBeEnabled()
+  await drop(library, [withBadge(square)])
+  await expect(accept).not.toBeChecked()
+  await expect(confirm).toBeDisabled()
+  await expect(match).toBeChecked()
+  await accept.check()
+  await confirm.click()
+  await verify(page, 'home', 'U+F001', 'rect')
+})
+
 test('拖入图标库或导入框都可核对明细，取消替换后保留原图且不再默认替换', async ({ page }) => {
   await page.goto('/')
   const library = page.getByRole('region', { name: '图标库' })

@@ -32,7 +32,7 @@ function position(query: string, grid: HTMLElement | null): SearchPosition {
 
 interface View extends SearchPosition {
   target?: string
-  renamed?: Pick<Icon, 'id' | 'name'>
+  renamed?: Pick<Icon, 'id' | 'name'> & { index: number }
   origin?: SearchPosition
 }
 
@@ -50,6 +50,7 @@ export function useLibrarySearch(project: Project, selected: Set<string>) {
 
   useLayoutEffect(() => {
     if (!view.target) {
+      if (view.renamed) grid.current?.focus({ preventScroll: true })
       if (grid.current && view.scrollTop !== undefined) {
         const anchor = view.anchor
         const tile = anchor && grid.current.querySelector<HTMLElement>(`[data-icon="${CSS.escape(anchor.id)}"]`)
@@ -63,8 +64,11 @@ export function useLibrarySearch(project: Project, selected: Set<string>) {
   }, [view])
 
   function showRename({ id, name }: Icon, next: Project) {
-    if (!view.query || !matches.some(icon => icon.id === id)) return
-    if (!searchIcons(next, view.query, selected).some(icon => icon.id === id)) setView({ query: view.query, renamed: { id, name } })
+    if (!view.query) return
+    const index = matches.findIndex(icon => icon.id === id)
+    if (index >= 0 && !searchIcons(next, view.query, selected).some(icon => icon.id === id)) {
+      setView({ query: view.query, renamed: { id, name, index } })
+    }
   }
 
   const { query, target, origin, renamed } = view

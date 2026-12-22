@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, FileUp, Image, X } from 'lucide-react'
 import type { Icon } from '../projects/project'
 import { svgImage } from '../svg/check'
@@ -8,7 +8,7 @@ import { planImport, type ImportItem, type ImportReportItem } from './addIcon'
 
 interface ImportProps {
   icons: Icon[]
-  initialFiles?: File[]
+  droppedFiles?: File[]
   target?: Icon
   onCancel: () => void
   onAdopt: (plan: ImportItem[]) => string | void
@@ -89,10 +89,10 @@ export function ImportReport({ plan, icons, onLocate, onDismiss }: {
   )
 }
 
-export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }: ImportProps) {
+export function ImportDialog({ icons, droppedFiles, target, onCancel, onAdopt }: ImportProps) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [name, setName] = useState(initialFiles?.length === 1 ? fileName(initialFiles[0]) : '')
-  const [input, setInput] = useState<string | File[]>(initialFiles ?? '')
+  const [name, setName] = useState('')
+  const [input, setInput] = useState<string | File[]>('')
   const [results, setResults] = useState<ImportResult[]>([])
   const [match, setMatch] = useState(false)
   const [accepted, setAccepted] = useState(new Set<number>())
@@ -150,6 +150,11 @@ export function ImportDialog({ icons, initialFiles, target, onCancel, onAdopt }:
     setInput(next)
     if (typeof next !== 'string') setName(next.length === 1 ? fileName(next[0]) : '')
   }
+
+  // 面板已打开时也要在下一次交互前清掉上一批的检查结果和采用确认。
+  useLayoutEffect(() => {
+    if (droppedFiles) change(droppedFiles)
+  }, [droppedFiles])
 
   const drop = useFileDrop(files => {
     if (target && files.length !== 1) {

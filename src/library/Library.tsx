@@ -93,6 +93,8 @@ function RenameIcon({ name, icons, onRename, onClose }: {
   )
 }
 
+type LeftPanel = { name: 'import'; files?: File[] } | { name: 'batch' | 'export' }
+
 interface LibraryProps {
   sourceSession: SourceSession
   project: Project
@@ -111,13 +113,13 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
   const firstClick = useRef<HTMLButtonElement | null>(null)
   const [density, setDensity] = useState<Density>('normal')
   const [dialog, setDialog] = useState<'replace' | 'delete'>()
-  const [left, setLeft] = useState<'import' | 'batch' | 'export' | File[]>()
-  const importing = left === 'import' || Array.isArray(left)
+  const [left, setLeft] = useState<LeftPanel>()
+  const importing = left?.name === 'import'
   const importButton = useRef<HTMLButtonElement>(null)
   const batchButton = useRef<HTMLButtonElement>(null)
   const exportButton = useRef<HTMLButtonElement>(null)
   const scope = useExportScope(project, selected)
-  const drop = useFileDrop(files => { if (onEdit && !dialog && !sourceTarget) setLeft(files) })
+  const drop = useFileDrop(files => { if (onEdit && !dialog && !sourceTarget) setLeft({ name: 'import', files }) })
   const [report, setReport] = useState<ImportReportItem[]>()
   const [right, setRight] = useState<'history' | 'preview'>()
   const historyButton = useRef<HTMLButtonElement>(null)
@@ -128,7 +130,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
   const selection = scope.ranges.selected
   const markedCount = selection.filter(icon => icon.markSetIds.includes(project.activeMarkSetId)).length
   const allMarked = selection.length > 0 && selection.length === markedCount
-  const panelHasPicker = left === 'batch' || left === 'export'
+  const panelHasPicker = left?.name === 'batch' || left?.name === 'export'
   const markAction = allMarked ? '取消标记' : '加标记'
   const outsideResults = new Set(selection.map(icon => icon.id))
   for (const icon of matches) outsideResults.delete(icon.id)
@@ -225,16 +227,16 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
         <span className="count">{project.icons.length} 枚图标</span>
         <button ref={importButton} className="lib-action primary" title="导入 SVG 或随包 JSON"
           aria-expanded={importing} aria-controls="import-panel" disabled={!onEdit}
-          onClick={() => setLeft(importing ? undefined : 'import')}>
+          onClick={() => setLeft(importing ? undefined : { name: 'import' })}>
           <Upload size={17} aria-hidden />导入 SVG
         </button>
         {generation}
-        <button ref={batchButton} className="lib-action" aria-expanded={left === 'batch'} aria-controls="batch-panel"
-          onClick={() => setLeft(left === 'batch' ? undefined : 'batch')}>
+        <button ref={batchButton} className="lib-action" aria-expanded={left?.name === 'batch'} aria-controls="batch-panel"
+          onClick={() => setLeft(left?.name === 'batch' ? undefined : { name: 'batch' })}>
           <Layers size={16} aria-hidden />批量操作
         </button>
-        <button ref={exportButton} className="lib-action export-toggle" aria-expanded={left === 'export'}
-          aria-controls="export-panel" onClick={() => setLeft(left === 'export' ? undefined : 'export')}>
+        <button ref={exportButton} className="lib-action export-toggle" aria-expanded={left?.name === 'export'}
+          aria-controls="export-panel" onClick={() => setLeft(left?.name === 'export' ? undefined : { name: 'export' })}>
           <Download size={16} aria-hidden />导出设置
           {scope.setName && <span className="export-set" title={scope.setName}>{scope.setName}</span>}
           <span>{scope.label}</span>
@@ -249,15 +251,15 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
       </div>
       <div className="library-body">
         {importing && onEdit && (
-          <ImportDialog icons={project.icons} initialFiles={Array.isArray(left) ? left : undefined}
+          <ImportDialog icons={project.icons} droppedFiles={left.files}
             onCancel={closeImport} onAdopt={adopt} />
         )}
-        {left === 'batch' && (
+        {left?.name === 'batch' && (
           <BatchPanel project={project} selection={selection} onSelect={setSelected} selectMatches={selectMatches}
             onEdit={onEdit} markedCount={markedCount} onMark={add => mark(selected, add)}
             onClose={() => { setLeft(undefined); batchButton.current?.focus() }} />
         )}
-        <ExportSvg project={project} scope={scope} open={left === 'export'} onEdit={onEdit}
+        <ExportSvg project={project} scope={scope} open={left?.name === 'export'} onEdit={onEdit}
           onClose={() => { setLeft(undefined); exportButton.current?.focus() }} />
         <div className="library-center">
           {report && <ImportReport plan={report} icons={project.icons} onLocate={locate} onDismiss={() => setReport(undefined)} />}
@@ -269,7 +271,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
               <img src="/empty.svg" alt="" width={320} height={190} />
               <h3>图标库还是空的</h3>
               <p>请先导入 SVG 或随包 JSON，确认入库后再导出整套图标。下载项目备份可保留图标和字体码位。</p>
-              <button className="lib-action" disabled={!onEdit} onClick={() => setLeft('import')}>
+              <button className="lib-action" disabled={!onEdit} onClick={() => setLeft({ name: 'import' })}>
                 <Upload size={17} aria-hidden />选择文件导入
               </button>
             </div>
@@ -305,7 +307,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
               </SelectionToolbar>
               <div className="icon-workspace">
                 <IconGrid icons={matches} selected={selected} onSelect={setSelected}
-                  grid={search.grid} target={search.target} onDragChange={search.onDragChange}
+                  grid={search.grid} target={search.target} renamedIndex={renamed?.index} onDragChange={search.onDragChange}
                   activeMarkSetId={project.activeMarkSetId}
                   onMark={onEdit && (icon => mark(new Set([icon.id]), !icon.markSetIds.includes(project.activeMarkSetId)))}
                   comparing={comparing} currentButton={currentButton} onRename={onEdit && (icon => { setRight(undefined); setRenaming(icon.id) })} />
