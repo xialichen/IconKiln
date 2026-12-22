@@ -9,7 +9,7 @@ test('拒绝本机网络权限时没有请求到达本机服务，重新授权�
   // 代理可能让正式来源的网络请求显示为回环地址。只对这次响应要求浏览器按公网来源检查。
   const response = await page.goto('/')
   expect(response?.ok()).toBe(true)
-  await expect(page.getByRole('button', { name: '连接模型' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '生成图标' })).toBeVisible()
   const headers = response!.headers()
   const documentBytes = await response!.body()
   await page.route(origin + '/', route => route.fulfill({

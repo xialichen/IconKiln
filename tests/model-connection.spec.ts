@@ -64,7 +64,8 @@ const test = base.extend<{ service: Service }>({
 
 async function configure(page: Page, address: string) {
   await page.goto('/')
-  await page.getByRole('button', { name: '连接模型' }).click()
+  await page.getByRole('button', { name: '生成图标' }).click()
+  await page.getByRole('region', { name: '候选区' }).getByRole('button', { name: '连接模型' }).click()
   const dialog = page.getByRole('dialog', { name: '模型连接' })
   await dialog.getByLabel('服务地址').fill(address)
   await dialog.getByLabel('模型名').fill('test-model')
@@ -142,6 +143,7 @@ test('只记住地址与模型名，清除、切换地址、刷新和离开工�
   await expect(apiKey).toHaveValue('')
   await apiKey.fill(key)
   await page.reload()
+  await page.getByRole('button', { name: '生成图标' }).click()
   await open.click()
   await expect(apiKey).toHaveValue('')
   await expect(address).toHaveValue(service.address)
@@ -150,6 +152,7 @@ test('只记住地址与模型名，清除、切换地址、刷新和离开工�
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: '项目列表' }).click()
   await page.goBack()
+  await page.getByRole('button', { name: '生成图标' }).click()
   await open.click()
   await expect(apiKey).toHaveValue('')
   await apiKey.fill(key)

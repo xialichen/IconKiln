@@ -16,6 +16,18 @@ export function searchIcons({ icons, activeMarkSetId }: Project, query: string, 
 interface SearchPosition {
   query: string
   scrollTop?: number
+  anchor?: { id: string; offset: number }
+}
+
+// 收起候选区后网格会重新分列。记住首个可见图标与网格顶部的距离。
+function position(query: string, grid: HTMLElement | null): SearchPosition {
+  if (!grid?.scrollTop) return { query, scrollTop: 0 }
+  const { scrollTop } = grid
+  for (const tile of grid.querySelectorAll<HTMLElement>('[data-icon]')) {
+    const offset = tile.offsetTop - scrollTop
+    if (offset + tile.offsetHeight > 0) return { query, scrollTop, anchor: { id: tile.dataset.icon!, offset } }
+  }
+  return { query, scrollTop }
 }
 
 interface View extends SearchPosition {
@@ -33,12 +45,16 @@ export function useLibrarySearch(project: Project, selected: Set<string>) {
   function locate(id: string) {
     if (!project.icons.some(icon => icon.id === id)) return
     if (matches.some(icon => icon.id === id)) setView({ ...view, target: id })
-    else setView({ query: '', target: id, origin: { query: view.query, scrollTop: grid.current?.scrollTop } })
+    else setView({ query: '', target: id, origin: position(view.query, grid.current) })
   }
 
   useLayoutEffect(() => {
     if (!view.target) {
-      if (grid.current && view.scrollTop !== undefined) grid.current.scrollTop = view.scrollTop
+      if (grid.current && view.scrollTop !== undefined) {
+        const anchor = view.anchor
+        const tile = anchor && grid.current.querySelector<HTMLElement>(`[data-icon="${CSS.escape(anchor.id)}"]`)
+        grid.current.scrollTop = tile && anchor ? tile.offsetTop - anchor.offset : view.scrollTop
+      }
       return
     }
     const button = grid.current?.querySelector<HTMLButtonElement>('[data-located]')

@@ -13,13 +13,13 @@
   background: white;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   overflow-wrap: anywhere;
 }
 .candidate-panel p, .candidate-row { color: var(--muted); font-size: 13px }
 .candidate-row { display: flex; align-items: center; gap: 7px }
 .candidate-heading {
-  min-height: 70px;
+  min-height: 52px;
   border-bottom: 1px solid var(--line);
   margin: 0 calc(-1 * var(--inset));
   padding-inline: var(--inset);
@@ -27,7 +27,7 @@
 .candidate-heading > svg, .candidate-empty > svg { color: var(--accent) }
 .candidate-heading h2 { font-size: 18px; color: var(--ink) }
 .candidate-heading code { white-space: nowrap; font: 12px Consolas, monospace }
-.candidate-heading button:first-of-type { margin-left: auto }
+.candidate-heading .model-open { display: flex; align-items: center; gap: 5px; color: #a3390f; margin-left: auto }
 .candidate-plain, .candidate-sizes button {
   display: grid;
   place-items: center;
@@ -36,7 +36,6 @@
   border: 0;
   border-radius: 6px;
 }
-.candidate-heading select { max-width: 34% }
 .candidate-panel .candidate-warning {
   color: #8b390f;
   background: #fff7ed;
@@ -87,7 +86,7 @@
 .candidate-rounds { min-height: 116px; max-height: 32dvh; overflow: auto }
 .candidate-rounds .candidate-row { padding-block: 5px; white-space: nowrap }
 .candidate-row select, .candidate-row button { flex-shrink: 0 }
-.candidate-row select { border: 1px solid var(--line); background: white; border-radius: 6px; padding: 4px }
+.candidate-panel select { border: 1px solid var(--line); background: white; border-radius: 6px; padding: 4px }
 .candidate-cards {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -107,7 +106,7 @@
 }
 .candidate-card button:hover { border-color: #ee996e }
 .candidate-card button[aria-pressed=true] { border-color: var(--accent); background: #fff8f4 }
-.candidate-panel [role=alert] { max-height: 76px; overflow: auto; background: #fff5f1; border-radius: 6px; padding: 5px 10px }
+.candidate-panel [role=alert] { flex: none; max-height: 76px; overflow: auto; background: #fff5f1; border-radius: 6px; padding: 5px 10px }
 .candidate-panel [role=alert] p { color: #b43724 }
 .candidate-compose {
   border: 1px solid #d9d9d7;
@@ -128,11 +127,13 @@
 .candidate-recipient p { font-size: 12px }
 .candidate-compose button { margin-left: auto }
 
-@media (min-width: 791px) and (max-height: 740px) {
-  .candidate-panel { gap: 4px; --inset: 12px }
+@media (min-width: 791px) and (max-height: 860px) {
+  .candidate-panel { gap: 4px; --inset: 12px; padding-bottom: 6px }
+  .candidate-actions .candidate-plain { padding-block: 3px }
+  .candidate-recipient { line-height: 1.4 }
   .candidate-panel .lib-action { padding-block: 5px; min-height: 32px; font-size: 13px }
   .candidate-rounds { min-height: 96px }
-  .candidate-rounds .candidate-row { padding-block: 2px; font-size: 12px }
+  .candidate-rounds .candidate-row { padding-block: 1px; font-size: 12px }
   .candidate-heading { min-height: 42px }
   .candidate-panel [role=alert] { min-height: 32px; max-height: 36px }
   .candidate-compose textarea { height: 26px }

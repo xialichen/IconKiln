@@ -1,22 +1,16 @@
-.model-open, .model-dialog button {
+.model-dialog button {
   background: white;
   border: 1px solid #dededb;
   border-radius: 8px;
   padding: 7px 14px;
   font-weight: 500;
 }
-.model-open, .model-title, .model-key, .model-recipient div, .model-actions, .model-log h3 {
+.model-title, .model-key, .model-recipient div, .model-actions, .model-log h3 {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.model-open {
-  flex: none;
-  margin-left: 10px;
-  padding: 7px 11px;
-  font-size: 13px;
-}
-.model-open:hover, .model-dialog button:enabled:hover { background: #f6f6f5 }
+.model-dialog button:enabled:hover { background: #f6f6f5 }
 .model-dialog {
   width: min(560px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);

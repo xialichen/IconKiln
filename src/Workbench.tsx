@@ -73,12 +73,12 @@ export function Workbench({ project, onEdit, refreshCandidates, sourceSession }:
     <main className="workbench">
       <Library project={project} sourceSession={sourceSession} onEdit={onEdit}
         selected={selected} setSelected={setSelected} generation={generation}
-        comparing={!hidden && groups.length > 0} onModify={begin}>
-        {() => groups.map(({ id, original }, index) => (
+        comparing={!hidden && groups.length > 0} onHideCandidates={() => setHidden(true)} onModify={begin}>
+        {locate => groups.map(({ id, original }, index) => (
           <CandidatePanel key={id} icons={project.icons} original={original} refresh={refreshCandidates}
             visibility={active !== index ? 'inactive' : hidden ? 'hidden' : 'open'}
             switchGroup={active === index ? switchGroup : null} onHide={() => setHidden(true)} onClear={clear}
-            onReturn={target => { selectTarget(target); setHidden(true) }}
+            onReturn={target => { locate(target.id); setHidden(true) }}
             onReplace={onEdit && (async (target, svg) => {
               const latest = await refreshCandidates()
               if (!latest) return
