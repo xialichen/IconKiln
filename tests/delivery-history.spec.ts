@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { hash } from 'node:crypto'
 import { cpus, release, tmpdir, totalmem } from 'node:os'
@@ -18,11 +19,15 @@ const current = (data: Backup) => data.project.order.map(i => data.icons[i])
 
 const build = process.env.ICONKILN_DELIVERY_BUILD
 const handoff = process.env.ICONKILN_HANDOFF
-const workbench = !build && !handoff
+// 首版验收使用常规样本 v1。独立接手按第二份备份选择样本，和访问本机或正式构建无关。
+const supplied: Backup | undefined = handoff ? JSON.parse(readFileSync(handoff, 'utf8')) : undefined
+const legacyBuild = build === '10d7373'
+const workbench = supplied ? supplied.version === 2 : !legacyBuild
 const settings = { scope: 'all', prefix: workbench ? 'ui-' : '', suffix: '', codepointSuffix: false, perIconClass: true }
-const full = process.env.ICONKILN_WORKBENCH_SCALE === '1'
-const timed = () => workbench && test.info().config.workers === 1
-const files = workbench ? workbenchFiles(full ? 1000 : 12) : iconFiles()
+const full = !handoff && process.env.ICONKILN_WORKBENCH_SCALE === '1'
+const timed = () => !handoff && !build && test.info().config.workers === 1
+const count = full || supplied?.project.order.length === 1000 ? 1000 : 12
+const files = workbench ? workbenchFiles(count) : iconFiles()
 const newLeft = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M5 50L45 10V35H95V65H45V90Z"></path></svg>'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const project = (page: Page) => page.getByRole('link', { name: '官网', exact: true })
@@ -93,7 +98,7 @@ async function list(page: Page) {
 async function replaceHome(page: Page, chimney: 1 | 2) {
   const home = button(page, '查看 home')
   const source = page.getByRole('textbox', { name: 'SVG 源码' })
-  if (workbench) {
+  if (!legacyBuild) {
     await home.dblclick()
     await expect(source).toHaveValue(house(chimney === 1 ? 0 : 1))
   } else {
@@ -342,6 +347,7 @@ async function update(page: Page) {
   }
   await button(page, '查看 star').click()
   await button(page, '删除图标').click()
+  if (legacyBuild) await button(page, '确认删除').click()
   await saved(page)
   if (workbench) await maintainArrows(page)
   else await add(page, 'star', outlineStar)
@@ -460,6 +466,22 @@ async function verifyRestoredWorkbench(page: Page, second: Backup) {
   await saved(page)
 }
 
+// 新版接手首版样本会生成 v2 备份。逐项核对标记归属、空整理信息和整棵历史。
+function expectedRestored(second: Backup): Backup {
+  if (second.version !== 1 || legacyBuild) return second
+  return {
+    ...second, version: 2,
+    project: { ...second.project, activeMarkSetId: 'default' },
+    history: {
+      ...second.history,
+      nodes: second.history.nodes.map(node => ({ ...node, markSets: [{ id: 'default', name: '默认标记集' }] })),
+    },
+    icons: second.icons.map(({ marked, ...icon }: Icon & { marked?: boolean }) => ({
+      ...icon, markSetIds: marked ? ['default'] : [], tags: [], note: '',
+    })),
+  }
+}
+
 async function resume(page: Page, file: string, second: Backup) {
   await list(page)
   await expect(project(page)).toHaveCount(0)
@@ -473,12 +495,13 @@ async function resume(page: Page, file: string, second: Backup) {
   expect(restoredId).toBeTruthy()
   expect(restoredId).not.toBe(second.project.sourceId)
   if (workbench) await verifyRestoredWorkbench(page, second)
-  await button(page, '生成图标').click()
+  if (!legacyBuild) await button(page, '生成图标').click()
   await button(page, '连接模型').click()
   const dialog = page.getByRole('dialog')
   for (const label of ['服务地址', '模型名', 'API Key']) await expect(dialog.getByLabel(label)).toHaveValue('')
   await expect(dialog.getByText('本页还没有发送请求。')).toBeVisible()
   await button(page, '关闭').click()
+  if (legacyBuild) await button(page, '生成图标').click()
   await expect(page.getByText('请先连接模型。')).toBeVisible()
   await expect(button(page, '撤回查库授权')).toHaveCount(0)
   await page.screenshot({ path: path('fresh.png') })
@@ -539,27 +562,32 @@ function verifyFirst(first: Backup) {
   expect(first.project.name).toBe('官网')
   expect(first.project.exportSettings).toEqual(settings)
   expect(new Set(Object.values(first.project.codepoints)).size).toBe(files.length)
-  const sets = first.history.nodes[first.history.current].markSets
-  if (workbench) {
-    expect(sets.map(set => set.name)).toEqual(['网站内测', '后台内测'])
-    expect(first.project.activeMarkSetId).toBe(sets[1].id)
-    expect(current(first).slice(4, 8).map(icon => icon.name)).toEqual(['arrow-left', 'arrow-right', 'arrow-up', 'arrow-down'])
+  if (first.version === 1) {
+    expect(current(first)).toEqual(files.map(({ name, buffer }, index) => ({
+      name: name.slice(0, -4), svg: buffer.toString(), marked: index === 0 || index === 3,
+      codepoint: 0xf001 + index, id: first.project.codepoints[0xf001 + index],
+    })))
+    return
   }
+  const sets = first.history.nodes[first.history.current].markSets
+  expect(sets.map(set => set.name)).toEqual(['网站内测', '后台内测'])
+  expect(first.project.activeMarkSetId).toBe(sets[1].id)
+  expect(current(first).slice(4, 8).map(icon => icon.name)).toEqual(['arrow-left', 'arrow-right', 'arrow-up', 'arrow-down'])
   expect(current(first)).toEqual(files.map(({ name, buffer }, index) => ({
     name: name.slice(0, -4), svg: buffer.toString(),
     markSetIds: [
       ...([0, 3].includes(index) ? ['default'] : []),
-      ...(workbench && [0, 4].includes(index) ? [sets[1].id] : []),
+      ...([0, 4].includes(index) ? [sets[1].id] : []),
     ],
-    tags: workbench && index === 0 ? ['首页内测'] : [],
-    note: workbench && index === 0 ? '交接前核对烟囱' : '',
+    tags: index === 0 ? ['首页内测'] : [],
+    note: index === 0 ? '交接前核对烟囱' : '',
     codepoint: 0xf001 + index, id: first.project.codepoints[0xf001 + index],
   })))
 }
 
 test('官网两次交付与干净 Edge 接手', async () => {
   if (full) {
-    expect(workbench, '工作台计时只用本机全新项目').toBe(true)
+    expect(build, '工作台计时只用本机全新项目').toBeFalsy()
     expect(test.info().config.workers, '工作台计时请单独使用 --workers=1').toBe(1)
   }
   test.setTimeout(600_000)
@@ -574,15 +602,17 @@ test('官网两次交付与干净 Edge 接手', async () => {
       verifyChanges(await readBackup('first'), await readBackup('second'))
     }
     const input = handoff || path('second', 'project.json')
-    const second: Backup = JSON.parse(await readFile(input, 'utf8'))
+    const second = supplied ?? await readBackup('second')
+    expect(second.version).toBe(workbench ? 2 : 1)
     expect(second.project.order).toHaveLength(files.length)
     expect(second.project.exportSettings).toEqual(settings)
     expect(current(second).some(icon => icon.codepoint === 0xf003)).toBe(false)
     expect(second.project.codepoints[0xf003]).toBeTruthy()
-    await visit(clean, async function restore(page) { await resume(page, input, second) })
+    const expected = expectedRestored(second)
+    await visit(clean, async function restore(page) { await resume(page, input, expected) })
     await visit(clean, continueWork)
     if (!handoff) await visit(source, async function recheck(page) { await backup(page, 'source-intact') })
-    await verifyHandoff(second)
+    await verifyHandoff(expected)
   } finally {
     if (dirname(profiles) === tmpdir()) await rm(profiles, { recursive: true, maxRetries: 5 })
     if (timed()) {

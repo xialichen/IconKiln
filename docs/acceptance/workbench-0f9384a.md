@@ -47,3 +47,15 @@ $env:ICONKILN_PORT = '4564'
 $env:ICONKILN_WORKBENCH_SCALE = '1'
 npm test -- --workers=1 tests/delivery-history.spec.ts --output=../proof64
 ```
+
+### 单独复验接手
+
+在包含本轮修复的工作台版本上，只提供上一步保存的 `second/project.json`。将下列路径换成该文件的实际位置，接手输出另存到新目录。保持 `ICONKILN_DELIVERY_BUILD` 未设置，使用本机预览。
+
+```powershell
+$env:ICONKILN_HANDOFF = (Resolve-Path ./second/project.json).Path
+npm test -- --workers=1 tests/delivery-history.spec.ts --output=../handoff64
+Remove-Item Env:ICONKILN_HANDOFF
+```
+
+独立复验按备份选择样本，支持工作台的 12 枚或 1,000 枚样本，也支持首版的 1,000 枚样本。用 `restored/evidence.json` 的三个 `contentSha256` 与原始 `second/evidence.json` 对照。单独复验不重跑前两次交付和计时。
