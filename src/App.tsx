@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { HardDrive } from 'lucide-react'
 import { Workbench, WorkbenchHeader, type SaveState } from './Workbench'
 import { ModelSession, ModelSettings } from './model/ModelSettings'
+import type { SourceOutcome } from './library/SourceEditor'
 import { ProjectList } from './projects/ProjectList'
 import { BackupButton } from './projects/BackupButton'
 import { recordEdit, restoreGraphicVersions } from './projects/history'
@@ -12,7 +13,7 @@ import { addProject, DatabaseUpgrade, enter, type Destination } from './projects
 const warning = {
   temporary: '临时模式下，刷新或离开此页会丢失改动。请下载项目备份，存储恢复后从项目列表恢复为独立项目。',
   failed: '本页仍保留改动，强制关闭可能丢失未保存的内容。请检查存储空间和权限后重试，或先下载备份。',
-  conflict: '版本冲突，另一个标签页已修改此项目。加载最新版会丢弃本页改动，保留未入库候选。建议先下载备份。',
+  conflict: '版本冲突，另一个标签页已修改此项目。加载最新版会丢弃本页未保存的项目改动，保留源码草稿和未入库候选。建议先下载备份。',
   deleted: '另一个标签页已删除此项目。请先下载备份，再从项目列表恢复为独立项目。',
 }
 
@@ -119,24 +120,34 @@ export function App() {
     if (save !== 'failed' && save !== 'temporary') persist(project)
   }
 
-  async function commitSource(change: (current: Project) => Project | undefined) {
+  async function commitSource(change: (current: Project) => Project | undefined): Promise<SourceOutcome> {
     const previous = queue.current
-    if (view?.page !== 'workbench' || !canEdit) return false
+    if (view?.page !== 'workbench' || !canEdit) return 'blocked'
     if (save === 'temporary' || save === 'failed') {
       const current = await refreshProject(true)
-      if (!current) return false
+      if (!current) return 'blocked'
       const next = change(current)
-      if (next) edit(next, current)
-      return !!next
+      if (!next) return 'blocked'
+      edit(next, current)
+      return 'applied'
     }
-    if (!previous) return false
+    if (!previous) return 'blocked'
     // 编辑器保留原始输入，直到写入事务确认。版本不符时只接收新版，不记录草稿。
-    const result = previous.then(current => changeProject(current.id, latest => {
-      const next = change(restoreGraphicVersions(latest))
-      return next && recordEdit(latest, next)
-    }))
+    const result = previous.then(async current => {
+      try {
+        return await changeProject(current.id, latest => {
+          const next = change(restoreGraphicVersions(latest))
+          return next && recordEdit(latest, next)
+        })
+      } catch (error) {
+        if (error instanceof ProjectConflict || error instanceof DatabaseUpgrade) throw error
+        // 仅本次源码写入回滚，项目仍在上次保存的位置。由编辑器重试刚才的操作。
+        return { project: current, interrupted: true }
+      }
+    })
     trackSave(result.then(({ project }) => project))
-    return result.then(({ changed }) => changed, () => false)
+    return result.then(outcome => 'interrupted' in outcome ? 'failed'
+      : outcome.changed ? 'applied' : 'blocked', () => 'blocked')
   }
 
   function persist(project: Project) {
@@ -166,6 +177,20 @@ export function App() {
     })
   }
 
+  const recovery = view?.page === 'workbench' && save !== 'pending' && save !== 'saved' && (
+    <aside className="save-warning">
+      <p role={save === 'failed' ? undefined : 'alert'}>{save === 'outdated' ? upgrade : warning[save]}</p>
+      <BackupButton project={view.project} />
+      {save === 'failed' && <button onClick={() => persist(view.project)}>重试保存</button>}
+      {save === 'conflict' && (
+        <button disabled={reload === 'loading'} onClick={loadLatest}>
+          {reload === 'loading' ? '正在加载…' : '加载最新版'}
+        </button>
+      )}
+      {save === 'conflict' && reload === 'failed' && <p role="alert">无法读取最新版，已保留本页内容，请重试。</p>}
+    </aside>
+  )
+
   const content = (
     <div className="app">
       <header className="topbar">
@@ -177,19 +202,7 @@ export function App() {
         {view?.page === 'workbench' && <ModelSettings />}
       </header>
 
-      {view?.page === 'workbench' && save !== 'pending' && save !== 'saved' && (
-        <aside className="save-warning">
-          <p role={save === 'failed' ? undefined : 'alert'}>{save === 'outdated' ? upgrade : warning[save]}</p>
-          <BackupButton project={view.project} />
-          {save === 'failed' && <button onClick={() => persist(view.project)}>重试保存</button>}
-          {save === 'conflict' && (
-            <button disabled={reload === 'loading'} onClick={loadLatest}>
-              {reload === 'loading' ? '正在加载…' : '加载最新版'}
-            </button>
-          )}
-          {save === 'conflict' && reload === 'failed' && <p role="alert">无法读取最新版，已保留本页内容，请重试。</p>}
-        </aside>
-      )}
+      {recovery}
       {!view && upgrade && <main role="alert">{upgrade}<button onClick={() => location.reload()}>重试</button></main>}
       {!view && !upgrade && (save === 'failed' ? (
         <main role="alert">
@@ -206,7 +219,12 @@ export function App() {
         </main>
       ) : <main role="status">正在读取本机项目…</main>)}
       {view?.page === 'workbench' && <Workbench project={view.project} refreshCandidates={refreshProject}
-        sourceSession={{ refresh: () => refreshProject(true), commit: canEdit ? commitSource : undefined }} onEdit={canEdit ? edit : undefined} />}
+        sourceSession={{
+          projectDeleted: save === 'deleted',
+          refresh: () => refreshProject(true), commit: canEdit ? commitSource : undefined,
+          recovery: save === 'conflict' || save === 'failed' || save === 'outdated' ? recovery : null,
+        }}
+        onEdit={canEdit ? edit : undefined} />}
       {view?.page === 'list' && <ProjectList projects={view.projects} />}
 
       <footer>

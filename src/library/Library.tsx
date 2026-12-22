@@ -340,7 +340,8 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
       </div>
       {sourceTarget && (
         <SourceEditor original={sourceTarget} session={sourceSession}
-          current={project.icons.find(icon => icon.id === sourceTarget.id)} onClose={() => setSourceTarget(undefined)} />
+          current={project.icons.find(icon => icon.id === sourceTarget.id)}
+          onAdded={id => setSelected(new Set([id]))} onClose={() => setSourceTarget(undefined)} />
       )}
       {dialog === 'replace' && current && (
         <ImportDialog icons={project.icons} target={current} onCancel={() => setDialog(undefined)}
