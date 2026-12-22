@@ -102,10 +102,11 @@ interface LibraryProps {
   children: (locate: (id: string) => void) => ReactNode
   generation: ReactNode
   comparing: boolean
+  onHideCandidates: () => void
   onModify: (icon: Icon) => void
 }
 
-export function Library({ project, sourceSession, onEdit, selected, setSelected, generation, comparing, onModify, children }: LibraryProps) {
+export function Library({ project, sourceSession, onEdit, selected, setSelected, generation, comparing, onHideCandidates, onModify, children }: LibraryProps) {
   const [sourceTarget, setSourceTarget] = useState<Icon>()
   const firstClick = useRef<HTMLButtonElement | null>(null)
   const [density, setDensity] = useState<Density>('normal')
@@ -133,7 +134,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
   for (const icon of matches) outsideResults.delete(icon.id)
   const current = selection.length === 1 ? selection[0] : undefined
 
-  if (!current && right === 'preview') setRight(undefined)
+  if (right && (comparing || !current && right === 'preview')) setRight(undefined)
 
   const selectMatches = query.trim() && (
     <button className="lib-action" aria-label="选中搜索结果" title="选中搜索结果" disabled={!matches.length}
@@ -192,6 +193,30 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
     setDialog(undefined)
   }
 
+  const renameForm = current && renaming === current.id && onEdit && (
+    <RenameIcon key={current.id} name={current.name} icons={project.icons}
+      onRename={name => update({ name })} onClose={returnFocus => {
+        setRenaming(undefined)
+        if (returnFocus) currentButton.current?.focus()
+      }} />
+  )
+  const renameButton = current && (
+    <button className={comparing ? 'lib-action' : undefined} aria-label="改名" title="改名"
+      disabled={!onEdit} onClick={() => setRenaming(current.id)}>
+      <Pencil size={15} aria-hidden />
+    </button>
+  )
+  const replaceButton = (
+    <button className="lib-action" aria-label="替换图形" title="替换图形" disabled={!onEdit} onClick={() => setDialog('replace')}>
+      <Replace size={16} aria-hidden /><span className="selection-label">替换图形</span>
+    </button>
+  )
+  const renameNotice = current && renamed?.id === current.id && renamed.name === current.name && !matches.includes(current) && (
+    <p className="rename-notice" role="status">
+      已改名 · <button className="show-selection" onClick={() => locate(current.id)}>查看图标</button>
+    </p>
+  )
+
   return (
     <section {...drop} onClickCapture={openSource} className="library" data-density={density}
       data-comparing={comparing || undefined} aria-label="图标库">
@@ -216,7 +241,10 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
         </button>
         <LibrarySearch query={query} onChange={setQuery} />
         <HistoryControls ref={historyButton} project={project} onEdit={onEdit} open={right === 'history'}
-          onToggle={() => setRight(right === 'history' ? undefined : 'history')} />
+          onToggle={() => {
+            if (comparing) onHideCandidates()
+            setRight(right === 'history' ? undefined : 'history')
+          }} />
         <GridView value={density} onChange={setDensity} />
       </div>
       <div className="library-body">
@@ -249,6 +277,12 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
             <>
               <SelectionToolbar matches={matches} selection={selection} onShowSelection={() => setQuery(':selected')}>
                 {selectMatches}
+                {current && comparing && <>{renameForm || renameButton}{replaceButton}{renameNotice}</>}
+                {current && (
+                  <button className="lib-action generation" title="从这枚图标开始一组新候选" disabled={!onEdit} onClick={() => onModify(current)}>
+                    <Sparkles size={16} aria-hidden />AI 修改
+                  </button>
+                )}
                 <QuickCopy selection={selection} />
                 <QuickDownload selection={selection} />
                 <div className="selection-marks">
@@ -282,7 +316,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
         {right === 'history' ? (
           <HistoryPanel project={project} onEdit={onEdit}
             onClose={() => { setRight(undefined); historyButton.current?.focus() }} />
-        ) : current && (
+        ) : !comparing && current && (
           <section className="panel right-panel icon-details" aria-label={right ? '图标预览' : '图标详情'}
             onKeyDown={event => { if (event.key === 'Escape' && right) setRight(undefined) }}>
             <div className="import-title">
@@ -304,35 +338,16 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
               <>
                 <img src={svgImage(current.svg)} alt={current.name} width={72} height={72} />
                 <div>
-                  {renaming === current.id && onEdit ? (
-                    <RenameIcon key={current.id} name={current.name} icons={project.icons}
-                      onRename={name => update({ name })} onClose={returnFocus => {
-                        setRenaming(undefined)
-                        if (returnFocus) currentButton.current?.focus()
-                      }} />
-                  ) : (
+                  {renameForm || (
                     <div className="icon-name">
                       <h3 title={current.name}>{current.name}</h3>
-                      <button aria-label="改名" title="改名" disabled={!onEdit} onClick={() => setRenaming(current.id)}>
-                        <Pencil size={15} aria-hidden />
-                      </button>
+                      {renameButton}
                     </div>
                   )}
                   <span>字体码位 <code>{codepoint(current)}</code></span>
-                  {renamed?.id === current.id && renamed.name === current.name && !matches.includes(current) && (
-                    <p className="rename-notice" role="status">
-                      已改名 · <button className="show-selection" onClick={() => locate(current.id)}>查看图标</button>
-                    </p>
-                  )}
+                  {renameNotice}
                 </div>
-                <div className="icon-actions">
-                  <button className="lib-action generation" title="从这枚图标开始一组新候选" disabled={!onEdit} onClick={() => onModify(current)}>
-                    <Sparkles size={16} aria-hidden />AI 修改
-                  </button>
-                  <button className="lib-action" disabled={!onEdit} onClick={() => setDialog('replace')}>
-                    <Replace size={16} aria-hidden />替换图形
-                  </button>
-                </div>
+                <div className="icon-actions">{replaceButton}</div>
                 <IconMetadata key={current.id} icon={current} onEdit={onEdit && update} />
               </>
             )}

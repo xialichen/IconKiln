@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { LockKeyhole, Minus, Plus, Sparkles, Square, WandSparkles, X } from 'lucide-react'
+import { LockKeyhole, Minus, Plus, SlidersHorizontal, Sparkles, Square, WandSparkles, X } from 'lucide-react'
 import { graphicVersion, type Icon } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { generate, type Candidate, type Capability, type GenerationInput } from './generate'
@@ -96,6 +96,8 @@ export function CandidatePanel({ icons, refresh, original, switchGroup, visibili
     currentCard.current?.scrollIntoView({ block: 'nearest' })
   }, [shown])
   const ready = connection?.model && key.trim()
+  // 仅打开连接设置时，收起后不留下空白候选组。
+  const unused = !original && !switchGroup && !round && !prompt && !busy && !errors.length && capability === 'tools'
 
   function select(candidate: Candidate, checked: boolean) {
     const next = new Set(selected)
@@ -183,14 +185,17 @@ export function CandidatePanel({ icons, refresh, original, switchGroup, visibili
         <Sparkles size={19} aria-hidden />
         <h2 title={(target ?? original)?.name}>{original ? '修改 ' + (target ?? original).name : '生成图标'}</h2>
         {original && <code className="count">U+{original.codepoint.toString(16).toUpperCase()}</code>}
-        {switchGroup}
-        <button className="candidate-plain" aria-label="收起候选" title="收起候选" onClick={onHide}>
+        <button className="candidate-plain model-open" aria-haspopup="dialog" onClick={() => settings.current?.showModal()}>
+          <SlidersHorizontal size={15} aria-hidden />连接模型
+        </button>
+        <button className="candidate-plain" aria-label="收起候选" title="收起候选" onClick={unused ? onClear : onHide}>
           <Minus size={18} aria-hidden />
         </button>
         <button className="candidate-plain" aria-label="清空候选" title="清空候选" onClick={() => dialog.current?.showModal()}>
           <X size={18} aria-hidden />
         </button>
       </div>
+      {switchGroup}
       {original && !target && <p role="status" className="candidate-warning">原图标已删除，本组候选只能另存，不会替换同名图标。</p>}
       {changed && <p role="status" className="candidate-warning">图形已在本组之外更改，本组候选只能另存。请从最新图标重新发起修改。</p>}
       {round ? (
@@ -292,10 +297,7 @@ export function CandidatePanel({ icons, refresh, original, switchGroup, visibili
         </div>
         {grantNotice && <p role="status">{grantNotice}</p>}
         {!ready ? (
-          <div className="candidate-row">
-            <span>{connection?.model ? '请填写本页密钥。' : '请先连接模型。'}</span>
-            <button className="candidate-plain" onClick={() => settings.current?.showModal()}>配置连接</button>
-          </div>
+          <p>{connection?.model ? '请填写本页密钥。' : '请先连接模型。'}</p>
         ) : (
           <p>{capability === 'text' ? '不使用工具或图片，无法自主查库，仍可生成和修改指定 SVG。'
             : capability === 'source' ? '不发送图片。可按授权查名称和库内 SVG，可能产生多次调用费用。'

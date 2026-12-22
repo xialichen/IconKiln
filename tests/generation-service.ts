@@ -55,12 +55,16 @@ export const test = base.extend<{ service: Service }>({
 
 export async function configureModel(page: Page, service: Service) {
   if (page.url() === 'about:blank') await page.goto('/')
-  await page.getByRole('button', { name: '连接模型' }).click()
+  const panel = page.getByRole('region', { name: '候选区' })
+  const wasOpen = await panel.isVisible()
+  if (!wasOpen) await page.getByRole('button', { name: '生成图标' }).click()
+  await panel.getByRole('button', { name: '连接模型' }).click()
   const dialog = page.getByRole('dialog', { name: '模型连接' })
   await dialog.getByLabel('服务地址').fill(service.address)
   await dialog.getByLabel('模型名').fill('fixture-model')
   await dialog.getByLabel('API Key').fill(key)
   await dialog.getByRole('button', { name: '关闭' }).click()
+  if (!wasOpen) await panel.getByRole('button', { name: '收起候选' }).click()
 }
 
 export function tool(id: string, name: string, args: object) {

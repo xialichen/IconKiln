@@ -199,8 +199,8 @@ export function App() {
           图铸 <span>IconKiln</span>
         </div>
         {view?.page === 'workbench' && <WorkbenchHeader project={view.project} save={save} />}
-        {view?.page === 'workbench' && <ModelSettings />}
       </header>
+      {view?.page === 'workbench' && <ModelSettings />}
 
       {recovery}
       {!view && upgrade && <main role="alert">{upgrade}<button onClick={() => location.reload()}>重试</button></main>}

@@ -132,7 +132,7 @@ export function IconGrid({ grid, target, icons, activeMarkSetId, selected, onSel
       {icons.map((icon, index) => {
         const marked = icon.markSetIds.includes(activeMarkSetId)
         return (
-          <div className="icon-tile" key={icon.id}>
+          <div className="icon-tile" data-icon={icon.id} key={icon.id}>
             <button className="icon-view" data-located={target === icon.id || undefined}
               aria-pressed={selected.has(icon.id)} aria-label={'查看 ' + icon.name}
               ref={selected.size === 1 && selected.has(icon.id) ? currentButton : undefined}

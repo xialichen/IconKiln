@@ -219,7 +219,7 @@ test('查库授权按连接和项目隔离，逐次核对发送记录、项目�
   await panel.getByRole('checkbox', { name: '勾选候选 adopted' }).check()
   await panel.getByRole('button', { name: '加入图标库（1）' }).click()
   await expect(page.getByText('已保存到本机')).toBeVisible()
-  await page.getByRole('button', { name: '连接模型' }).click()
+  await panel.getByRole('button', { name: '连接模型' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('模型名').fill('second-model')
   await dialog.getByRole('button', { name: '关闭' }).click()
