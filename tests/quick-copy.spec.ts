@@ -102,7 +102,7 @@ test('复制 Data URI 后每行都是一张独立图片，只画出对应的上�
   ])
 })
 
-test('剪贴板拒绝时即使已经改选，也能手动取回本次准备的全部原文', async ({ page }) => {
+async function startPendingCopy(page: Page) {
   await chooseArrows(page)
   await page.evaluate(() => {
     navigator.clipboard.writeText = () => new Promise<void>((_, reject) => {
@@ -110,8 +110,24 @@ test('剪贴板拒绝时即使已经改选，也能手动取回本次准备的�
     })
   })
   await toolbar(page).getByRole('button', { name: '复制 SVG' }).click()
+  return () => page.evaluate(() => window.dispatchEvent(new Event('deny-copy')))
+}
+
+test('剪贴板写入待定时撤销唯一一批入库，空库中仍能手动取回原选区的 SVG', async ({ page }) => {
+  const deny = await startPendingCopy(page)
+  await page.getByRole('button', { name: '撤销', exact: true }).click()
+  await expect(page.getByText('图标库还是空的')).toBeVisible()
+  await deny()
+  const dialog = page.getByRole('dialog', { name: '手动复制 SVG' })
+  await expect(dialog.getByRole('textbox', { name: '复制内容' })).toHaveValue(up + '\n\n' + down)
+  await dialog.getByRole('button', { name: '关闭' }).click()
+  await expect(dialog).toBeHidden()
+})
+
+test('剪贴板拒绝时即使已经改选，也能手动取回本次准备的全部原文', async ({ page }) => {
+  const deny = await startPendingCopy(page)
   await page.getByRole('button', { name: '查看 box' }).click()
-  await page.evaluate(() => window.dispatchEvent(new Event('deny-copy')))
+  await deny()
   const dialog = page.getByRole('dialog', { name: '手动复制 SVG' })
   await expect(dialog).toContainText('无法写入剪贴板')
   const text = dialog.getByRole('textbox', { name: '复制内容' })

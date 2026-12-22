@@ -12,7 +12,7 @@ const formats = {
 type Format = keyof typeof formats
 type Status = 'idle' | 'pending' | 'copied' | { label: string; text: string }
 
-export function QuickCopy({ selection }: { selection: Icon[] }) {
+export function useQuickCopy(selection: Icon[]) {
   const [format, setFormat] = useState<Format>('SVG')
   const label = format === 'SVG' || format === 'Data URI' ? '复制 ' + format : '复制' + format
   const [status, setStatus] = useState<Status>('idle')
@@ -35,7 +35,7 @@ export function QuickCopy({ selection }: { selection: Icon[] }) {
     }
   }
 
-  return (
+  const controls = (
     <div className="quick-copy">
       <button className="lib-action" aria-label={label} title={label}
         onClick={copy} disabled={!selection.length || status === 'pending'}>
@@ -46,17 +46,18 @@ export function QuickCopy({ selection }: { selection: Icon[] }) {
         {Object.keys(formats).map(name => <option key={name}>{name}</option>)}
       </select>
       {status === 'copied' && <span role="status">已复制</span>}
-      {typeof status === 'object' && (
-        <dialog ref={dialog} className="import-svg" aria-labelledby="copy-title" aria-describedby="copy-help"
-          onClose={() => setStatus('idle')}>
-          <div className="import-title"><h2 id="copy-title">手动{status.label}</h2></div>
-          <p id="copy-help">无法写入剪贴板。请按 Ctrl+C 或右键复制选中的内容。</p>
-          <textarea readOnly rows={6} value={status.text} aria-label="复制内容" onFocus={event => event.target.select()} />
-          <div className="import-actions">
-            <button className="lib-action" onClick={() => dialog.current?.close()}>关闭</button>
-          </div>
-        </dialog>
-      )}
     </div>
   )
+  const manual = typeof status === 'object' && (
+    <dialog ref={dialog} className="import-svg" aria-labelledby="copy-title" aria-describedby="copy-help"
+      onClose={() => setStatus('idle')}>
+      <div className="import-title"><h2 id="copy-title">手动{status.label}</h2></div>
+      <p id="copy-help">无法写入剪贴板。请按 Ctrl+C 或右键复制选中的内容。</p>
+      <textarea readOnly rows={6} value={status.text} aria-label="复制内容" onFocus={event => event.target.select()} />
+      <div className="import-actions">
+        <button className="lib-action" onClick={() => dialog.current?.close()}>关闭</button>
+      </div>
+    </dialog>
+  )
+  return { controls, manual }
 }

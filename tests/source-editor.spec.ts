@@ -182,6 +182,27 @@ test('确认前备份和交付只有原图，确认后仅更新图形，保留�
   await expect(source).toHaveValue(original.svg)
 })
 
+test('文件中的跨行文字使用 CRLF 时，编辑后改回原文直接退出，库内换行保持不变', async ({ page }) => {
+  await isolateClipboard(page)
+  await page.goto('/')
+  await button(page, '导入 SVG').click()
+  const svg = '<svg viewBox="0 0 64 64"><text x="8" y="20">A\r\nB</text></svg>'
+  await page.getByLabel('选择文件').setInputFiles({
+    name: 'lines.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg),
+  })
+  await button(page, '确认入库').click()
+  await button(page, '查看 lines').dblclick()
+  const source = page.getByRole('textbox', { name: 'SVG 源码' })
+  await expect(source).toHaveValue(/A\nB/)
+  await source.press('End')
+  await source.press('x')
+  await source.press('Backspace')
+  await source.press('Escape')
+  await expect(page.getByRole('dialog', { name: /编辑.*lines/ })).toBeHidden()
+  await button(page, '复制 SVG').click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('A\r\nB')
+})
+
 test('取消、关闭和 Esc 按原文判断，默认继续编辑，放弃才丢弃无效草稿', async ({ page }) => {
   const { editor, source } = await openEditor(page)
   const text = await source.inputValue()

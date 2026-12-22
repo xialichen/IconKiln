@@ -13,7 +13,7 @@ import { HistoryControls, HistoryPanel } from './HistoryControls'
 import { ImportDialog, ImportReport } from './ImportDialog'
 import { LibrarySearch, useLibrarySearch } from './LibrarySearch'
 import { MarkSetPicker } from './MarkSetPicker'
-import { QuickCopy } from './QuickCopy'
+import { useQuickCopy } from './QuickCopy'
 import { SourceEditor, type SourceSession } from './SourceEditor'
 import { useFileDrop } from './useFileDrop'
 import './library.css'
@@ -128,6 +128,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
   const search = useLibrarySearch(project, selected)
   const { query, setQuery, matches, locate, back, renamed } = search
   const selection = scope.ranges.selected
+  const quickCopy = useQuickCopy(selection)
   const markedCount = selection.filter(icon => icon.markSetIds.includes(project.activeMarkSetId)).length
   const allMarked = selection.length > 0 && selection.length === markedCount
   const panelHasPicker = left?.name === 'batch' || left?.name === 'export'
@@ -285,7 +286,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
                     <Sparkles size={16} aria-hidden />AI 修改
                   </button>
                 )}
-                <QuickCopy selection={selection} />
+                {quickCopy.controls}
                 <QuickDownload selection={selection} />
                 <div className="selection-marks">
                   <button className="lib-action" aria-label={markAction} title={markAction + ' · ' + scope.markSet.name}
@@ -357,6 +358,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
         )}
         {children(locate)}
       </div>
+      {quickCopy.manual}
       {sourceTarget && (
         <SourceEditor original={sourceTarget} session={sourceSession}
           current={project.icons.find(icon => icon.id === sourceTarget.id)}

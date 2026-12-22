@@ -44,7 +44,8 @@ export function SourceEditor({ session, original, current, onAdded, onClose }: {
   }, [])
 
   const [accepted, setAccepted] = useState(false)
-  const changed = source !== original.svg
+  // textarea 读取时统一为 LF，比较时忽略这一差异，库内 SVG 保留原换行。
+  const changed = source !== original.svg && source !== original.svg.replace(/\r\n?/g, '\n')
   useEffect(() => {
     if (!changed) return
     function warn(event: BeforeUnloadEvent) {
