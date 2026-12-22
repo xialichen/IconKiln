@@ -520,6 +520,8 @@
   font-weight: 600;
 }
 .batch-rename { display: grid; gap: 8px; margin-top: 8px }
+.batch-order { display: flex; gap: 6px; margin-top: 8px }
+.batch-order .lib-action { flex: 1; gap: 5px; padding-inline: 6px }
 .batch-panel p { font-size: 13px; color: var(--muted) }
 .batch-panel [aria-live] { font-size: 16px; font-weight: 600; color: var(--ink) }
 .batch-selection { display: grid; gap: 6px; margin: 10px 0 }

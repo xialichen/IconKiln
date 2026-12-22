@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Flag, FlagOff, Layers, X } from 'lucide-react'
 import type { Icon, Project } from '../projects/project'
+import { BatchOrder } from './BatchOrder'
 import { BatchRename } from './BatchRename'
 import { MarkSetPicker } from './MarkSetPicker'
 
@@ -63,6 +64,7 @@ export function BatchPanel({ project, selection, selectMatches, onSelect, onClos
         </div>
       </fieldset>
       <BatchRename project={project} targets={targets} onEdit={onEdit} />
+      <BatchOrder project={project} targets={targets} onEdit={onEdit} />
     </section>
   )
 }
