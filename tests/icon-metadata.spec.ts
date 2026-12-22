@@ -1,14 +1,11 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { button } from './fixtures/workbench'
 import { unzipSync } from 'fflate'
 import { isolateClipboard } from './fixtures/clipboard'
 import { checkDelivery, openExport } from './fixtures/delivery'
 import { addTag, setNote } from './fixtures/iconMetadata'
 import { importSvgFiles } from './fixtures/importSvg'
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
-}
 
 test('同类图标按各自的标签检索，移除匹配词保留选区、名称和原码位', async ({ page }) => {
   await importSvgFiles(page, ['home', 'home-outline', 'mail'])

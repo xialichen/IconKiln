@@ -1,12 +1,9 @@
 import { openExport } from './fixtures/delivery'
 import { readFile, stat } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { button } from './fixtures/workbench'
 import { strFromU8, unzipSync } from 'fflate'
 import type { BackupFile } from '../src/projects/backup'
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
-}
 
 async function add(page: Page, names: string[]) {
   await button(page, '导入 SVG').click()

@@ -1,21 +1,13 @@
 import { openExport } from './fixtures/delivery'
-import { isolateClipboard } from './fixtures/clipboard'
+import { copySvg, isolateClipboard } from './fixtures/clipboard'
 import { readFile, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
 import { pasteSvg } from './fixtures/importSvg'
 
 const ring = '<svg viewBox="0 0 24 24"><circle id="shape" cx="12" cy="12" r="9" fill="none" stroke="#349" stroke-width="2"/></svg>'
 const tile = '<svg viewBox="0 0 24 24"><path id="shape" style="fill:orange" d="M2 2h20v20H2Z"/><rect x="8" y="8" width="8" height="8" fill="#ac1"/></svg>'
-
-async function librarySvg(page: Page, name: string) {
-  await page.getByRole('button', { name: '查看 ' + name, exact: true }).click()
-  const toolbar = page.getByRole('toolbar', { name: '选区' })
-  await toolbar.getByRole('button', { name: '复制 SVG' }).click()
-  await expect(toolbar.getByText('已复制')).toBeVisible()
-  return page.evaluate(() => navigator.clipboard.readText())
-}
 
 test('未连接模型时整库导出，随包 JSON 和独立、并排内联的 SVG 均与库内 SVG 一致', async ({ page }, info) => {
   await isolateClipboard(page)
@@ -25,8 +17,8 @@ test('未连接模型时整库导出，随包 JSON 和独立、并排内联的 S
   await pasteSvg(page, 'ring', ring)
   await pasteSvg(page, '瓷砖', tile)
   const icons = [
-    { name: 'ring', codepoint: 0xf001, svg: await librarySvg(page, 'ring'), file: 'ring.svg' },
-    { name: '瓷砖', codepoint: 0xf002, svg: await librarySvg(page, '瓷砖'), file: '瓷砖.svg' },
+    { name: 'ring', codepoint: 0xf001, svg: await copySvg(page, 'ring'), file: 'ring.svg' },
+    { name: '瓷砖', codepoint: 0xf002, svg: await copySvg(page, '瓷砖'), file: '瓷砖.svg' },
   ]
   await openExport(page)
   const button = page.getByRole('button', { name: '导出 SVG ZIP' })
@@ -67,7 +59,7 @@ test('未连接模型时整库导出，随包 JSON 和独立、并排内联的 S
   await sample.close()
   await page.reload()
   for (const icon of icons) {
-    expect(await librarySvg(page, icon.name)).toBe(icon.svg)
+    expect(await copySvg(page, icon.name)).toBe(icon.svg)
     await expect(page.getByText('U+' + icon.codepoint.toString(16).toUpperCase())).toBeVisible()
   }
   expect(requests.filter(url => /pyodide|canvaskit|fonttools|\.wasm|\.whl/i.test(url))).toEqual([])
@@ -124,7 +116,7 @@ test('打包资源加载失败可重试，重试后继续入库不改变已开�
   await page.context().route(/\.js$/, route => route.abort(), { times: 1 })
   await button.click()
   await expect(page.getByRole('alert')).toContainText(/打包失败.*重试/)
-  const svg = await librarySvg(page, 'ring')
+  const svg = await copySvg(page, 'ring')
 
   let resume!: () => void
   const paused = new Promise<void>(resolve => { resume = resolve })

@@ -1,14 +1,11 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { button } from './fixtures/workbench'
 import type { BackupFile } from '../src/projects/backup'
 
 const projectName = '未命名项目'
 const copyName = projectName + '（恢复副本）'
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
-}
 
 async function add(page: Page, names: string[]) {
   await button(page, '导入 SVG').click()

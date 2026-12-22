@@ -1,11 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
+import { button } from './fixtures/workbench'
 import { checkDelivery, openExport } from './fixtures/delivery'
 import { addTag, setNote } from './fixtures/iconMetadata'
 import { importSvgFiles } from './fixtures/importSvg'
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
-}
 
 async function checkPackage(page: Page, names: string[]) {
   const panel = await openExport(page)

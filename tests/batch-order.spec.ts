@@ -1,12 +1,9 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { button } from './fixtures/workbench'
 import type { BackupFile } from '../src/projects/backup'
 import { addTag, setNote } from './fixtures/iconMetadata'
 import { importSvgFiles } from './fixtures/importSvg'
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
-}
 
 test('只按名称排序选区，筛选外的选中项一起移动，未选图标位置保持不变', async ({ page }) => {
   const initial = ['row-10', 'mail', 'row-1', 'home', 'row-2', 'book']

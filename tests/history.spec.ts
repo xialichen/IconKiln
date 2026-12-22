@@ -1,11 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
+import { button } from './fixtures/workbench'
 
 const square = '<svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20"/></svg>'
 const circle = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>'
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
-}
 
 async function add(page: Page, name: string, svg = square) {
   await button(page, '导入 SVG').click()

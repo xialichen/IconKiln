@@ -1,4 +1,4 @@
-import { isolateClipboard } from './fixtures/clipboard'
+import { copySvg, isolateClipboard } from './fixtures/clipboard'
 import { writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
@@ -42,14 +42,6 @@ test('拆分具名图标，纯定义容器不入库，外层图形单独判断',
   }
 })
 
-async function copy(page: Page, name: string) {
-  await page.getByRole('button', { name: '查看 ' + name, exact: true }).click()
-  const toolbar = page.getByRole('toolbar', { name: '选区' })
-  await toolbar.getByRole('button', { name: '复制 SVG' }).click()
-  await expect(toolbar.getByText('已复制')).toBeVisible()
-  return page.evaluate(() => navigator.clipboard.readText())
-}
-
 test('复制拆分后的渐变、裁剪、蒙版和复用图形，单独打开和内联都不串图，再导入保持原文', async ({ page }, info) => {
   await isolateClipboard(page)
   await page.goto('/')
@@ -70,8 +62,8 @@ test('复制拆分后的渐变、裁剪、蒙版和复用图形，单独打开�
   await dialog.getByRole('button', { name: '确认入库' }).click()
   await expect(page.getByText('已保存到本机')).toBeVisible()
   await page.reload()
-  const red = await copy(page, 'red')
-  const blue = await copy(page, 'blue')
+  const red = await copySvg(page, 'red')
+  const blue = await copySvg(page, 'blue')
   for (const svg of [red, blue]) {
     expect(svg).not.toMatch(/<circle|#paint|style=|<style/)
     expect(svg).toContain('<linearGradient')
@@ -116,7 +108,7 @@ test('复制拆分后的渐变、裁剪、蒙版和复用图形，单独打开�
   await page.bringToFront()
   await select(page, file('copy', red))
   await dialog.getByRole('button', { name: '确认入库' }).click()
-  expect(await copy(page, 'copy')).toBe(red)
+  expect(await copySvg(page, 'copy')).toBe(red)
 })
 
 test('跳过不可拆分、无法解析和超限的引用，其他图标照常采用', async ({ page }) => {
@@ -160,7 +152,7 @@ test('保留文字、样式和字体说明，内联时不影响宿主页面', as
   await expect(row).toContainText(/字体.*轮廓/)
   await expect(row).toContainText('新增 letter')
   await dialog.getByRole('button', { name: '确认入库' }).click()
-  const svg = await copy(page, 'letter')
+  const svg = await copySvg(page, 'letter')
   expect(svg).not.toMatch(/<style|class=/)
   const sample = await page.context().newPage()
   const path = info.outputPath('letter.html')
@@ -185,7 +177,7 @@ test('外部徽标移除后先看安全预览，跳过或取消保留原图，�
   const dialog = await select(page, original)
   const confirm = dialog.getByRole('button', { name: '确认入库' })
   await confirm.click()
-  const before = await copy(page, 'home')
+  const before = await copySvg(page, 'home')
   const badge = '<image href="https://assets.invalid/badge.svg" width="6" height="6"/>'
   const changed = file('home', '<svg viewBox="0 0 24 24">' + square + badge + '</svg>')
   const match = dialog.getByRole('checkbox', { name: '按名称匹配替换' })
@@ -209,7 +201,7 @@ test('外部徽标移除后先看安全预览，跳过或取消保留原图，�
   await confirm.click()
   await expect(page.getByText('已保存到本机')).toBeVisible()
   await page.reload()
-  expect(await copy(page, 'home')).toBe(before)
+  expect(await copySvg(page, 'home')).toBe(before)
   await page.getByRole('button', { name: '查看 mail' }).click()
   await expect(page.getByText('U+F002')).toBeVisible()
   await select(page, changed)
@@ -219,7 +211,7 @@ test('外部徽标移除后先看安全预览，跳过或取消保留原图，�
   await confirm.click()
   await expect(page.getByText('已保存到本机')).toBeVisible()
   await page.reload()
-  const after = await copy(page, 'home')
+  const after = await copySvg(page, 'home')
   await expect(page.getByText('U+F001')).toBeVisible()
   expect(after).toContain('<rect')
   expect(after).not.toMatch(/<image|assets.invalid|<circle/)
@@ -242,11 +234,11 @@ test('隐藏的定义容器可拆出独立图标，图内引用另一枚 symbol 
   const dialog = await select(page, file('dots', source))
   await expect(dialog.getByRole('status')).toContainText('新增 2 枚')
   await dialog.getByRole('button', { name: '确认入库' }).click()
-  const svg = await copy(page, 'offset')
+  const svg = await copySvg(page, 'offset')
   expect(svg).not.toMatch(/position|<symbol|#dot|aria-hidden/)
   await select(page, file('offset-copy', svg))
   await dialog.getByRole('button', { name: '确认入库' }).click()
-  expect(await copy(page, 'offset-copy')).toBe(svg)
+  expect(await copySvg(page, 'offset-copy')).toBe(svg)
   const center = await page.getByRole('region', { name: '图标详情' }).getByRole('img').evaluate(async (image: HTMLImageElement) => {
     await image.decode()
     const ctx = document.createElement('canvas').getContext('2d')!

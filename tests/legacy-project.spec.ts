@@ -1,13 +1,13 @@
 import { openExport } from './fixtures/delivery'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { button } from './fixtures/workbench'
 import { strFromU8, unzipSync } from 'fflate'
 import type { BackupFile } from '../src/projects/backup'
 
 // 用 a411279 的 Edge 工作台实际下载。#3 起有两条分支，重做指向取消 home 标记的 #5。
 const fixture = 'tests/fixtures/legacy-project.json'
 const projectName = '旧版官网'
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const open = (page: Page) => page.getByRole('link', { name: projectName, exact: true }).click()
 
 async function list(page: Page) {

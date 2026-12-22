@@ -1,11 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
+import { button } from './fixtures/workbench'
 import { importSvgFiles, pasteSvg } from './fixtures/importSvg'
 
 const arrows = ['arrow-left', 'arrow-right', 'arrow-up', 'arrow-down']
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
-}
 
 function search(page: Page) {
   return page.getByRole('searchbox', { name: '搜索图标' })

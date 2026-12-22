@@ -1,9 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { button } from './fixtures/workbench'
 import { importSvgFiles } from './fixtures/importSvg'
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
-}
 
 test('空选区禁用删除，已选图标滚出视口仍匹配时直接删除整批', async ({ page }) => {
   const rest = Array.from({ length: 64 }, (_, i) => 'arrow-' + i)

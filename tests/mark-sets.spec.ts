@@ -1,13 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Download, type Page } from '@playwright/test'
+import { button } from './fixtures/workbench'
 import { strFromU8, unzipSync } from 'fflate'
 import type { BackupFile } from '../src/projects/backup'
 import { openExport } from './fixtures/delivery'
 import { importSvgFiles, pasteSvg } from './fixtures/importSvg'
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
-}
 
 function sets(page: Page) {
   return page.getByRole('combobox', { name: '当前标记集' })

@@ -1,15 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { button } from './fixtures/workbench'
 import type { BackupFile } from '../src/projects/backup'
 
 // Playwright 默认关闭往返缓存。让 Edge 自行冻结并恢复文档。
 test.use({ launchOptions: { ignoreDefaultArgs: ['--disable-back-forward-cache'] } })
 
 const svg = '<svg viewBox="0 0 24 24"><rect width="18" height="18"/></svg>'
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
-}
 
 async function prepare(page: Page, name: string) {
   await button(page, '导入 SVG').click()

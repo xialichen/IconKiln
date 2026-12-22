@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import type { BackupFile } from '../src/projects/backup'
 import { checkDelivery, openExport } from './fixtures/delivery'
 import { expect, test, type Page } from '@playwright/test'
+import { button } from './fixtures/workbench'
 import { isolateClipboard } from './fixtures/clipboard'
 import { addTag, setNote } from './fixtures/iconMetadata'
 import { importSvgFiles, pasteSvg } from './fixtures/importSvg'
@@ -9,10 +10,6 @@ import { importSvgFiles, pasteSvg } from './fixtures/importSvg'
 test.use({ launchOptions: { ignoreDefaultArgs: ['--disable-back-forward-cache'] } })
 
 const home = '<svg viewBox="0 0 24 24"><path d="M3 10L12 3L21 10V21H3Z" fill="none" stroke="black" stroke-width="2"/></svg>'
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
-}
 
 async function openEditor(page: Page, query?: string) {
   await page.goto('/')

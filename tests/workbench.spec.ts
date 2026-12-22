@@ -1,12 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import { strFromU8, unzipSync } from 'fflate'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { button } from './fixtures/workbench'
 import { iconFiles } from './fixtures/thousand'
 import { importSvgFiles, pasteSvg } from './fixtures/importSvg'
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
-}
 
 const ring = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>'
 

@@ -5,6 +5,7 @@ import { cpus, release, tmpdir, totalmem } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium, expect, test, type Locator, type Page } from '@playwright/test'
+import { button } from './fixtures/workbench'
 import { strFromU8, unzipSync } from 'fflate'
 import { checkDelivery, openExport } from './fixtures/delivery'
 import { house, iconFiles, outlineStar, workbenchFiles } from './fixtures/thousand'
@@ -29,7 +30,6 @@ const timed = () => !handoff && !build && test.info().config.workers === 1
 const count = full || supplied?.project.order.length === 1000 ? 1000 : 12
 const files = workbench ? workbenchFiles(count) : iconFiles()
 const newLeft = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M5 50L45 10V35H95V65H45V90Z"></path></svg>'
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const project = (page: Page) => page.getByRole('link', { name: '官网', exact: true })
 const saved = (page: Page) => expect(page.getByText('已保存到本机', { exact: true })).toBeVisible({ timeout: 20_000 })
 const measurements: Record<string, Awaited<ReturnType<typeof measure>>> = {}

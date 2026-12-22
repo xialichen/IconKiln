@@ -2,11 +2,8 @@ import { addTag, setNote } from './fixtures/iconMetadata'
 import { openExport } from './fixtures/delivery'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { button } from './fixtures/workbench'
 import { strFromU8, unzipSync } from 'fflate'
-
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
-}
 
 async function list(page: Page) {
   await expect(page.getByText('已保存到本机', { exact: true })).toBeVisible()
