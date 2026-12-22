@@ -225,7 +225,6 @@ test('查过的图标被删除时中止任务，不再用原标识读取、发�
   const { id } = JSON.parse(result(service.requests[1].body, 'find')).icons[0]
   await page.getByRole('button', { name: '查看 brandMark' }).click()
   await page.getByRole('button', { name: '删除图标' }).click()
-  await page.getByRole('button', { name: '确认删除' }).click()
   late.finish(calls(tool('stale', 'get_icon', { id, format: 'both' })))
   await expect(panel.getByRole('alert')).toContainText(/参考图.*变化.*停止/)
   await expect(panel.getByRole('button', { name: /预览候选/ })).toHaveCount(0)

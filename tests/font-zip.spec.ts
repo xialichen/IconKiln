@@ -126,11 +126,14 @@ test('解压后从磁盘单独加载四种字体，按原码位绘出屋顶与�
   await page.goto('/')
   const name = '屋顶 & <b>家</b>'
   await pasteSvg(page, name, house)
-  await pasteSvg(page, '停用', house)
-  await page.getByRole('button', { name: '查看 停用' }).click()
+  await pasteSvg(page, 'dot', house)
+  const dotButton = page.getByRole('button', { name: '查看 dot', exact: true })
+  await dotButton.click()
+  await expect(page.getByRole('region', { name: '图标详情' })).toContainText('U+F002')
   await page.getByRole('button', { name: '删除图标' }).click()
-  await page.getByRole('button', { name: '确认删除' }).click()
+  await expect(dotButton).toBeHidden()
   await pasteSvg(page, 'dot', dot)
+  await expect(dotButton).toHaveAttribute('aria-pressed', 'false')
   const icons = [
     { name, codepoint: 0xf001, svg: await librarySvg(page, name) },
     { name: 'dot', codepoint: 0xf003, svg: await librarySvg(page, 'dot') },

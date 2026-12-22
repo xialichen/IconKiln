@@ -1,0 +1,58 @@
+import { expect, test, type Page } from '@playwright/test'
+import { importSvgFiles } from './fixtures/importSvg'
+
+function button(page: Page, name: string) {
+  return page.getByRole('button', { name, exact: true })
+}
+
+test('空选区禁用删除，已选图标滚出视口仍匹配时直接删除整批', async ({ page }) => {
+  const rest = Array.from({ length: 64 }, (_, i) => 'arrow-' + i)
+  await importSvgFiles(page, ['arrow-up', 'arrow-down', ...rest, 'mail'])
+  const remove = button(page, '删除图标')
+  await expect(remove).toBeDisabled()
+  await page.getByRole('searchbox', { name: '搜索图标' }).fill('arrow')
+  const first = button(page, '查看 arrow-up')
+  await first.dragTo(button(page, '查看 arrow-down'))
+  await button(page, '查看 arrow-63').scrollIntoViewIfNeeded()
+  await expect(first).not.toBeInViewport()
+  await expect(page.getByRole('toolbar', { name: '选区' })).toContainText('匹配 66 · 已选 2')
+  await expect(remove).toBeEnabled()
+  await remove.click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(remove).toBeDisabled()
+  await button(page, '清空搜索').click()
+  await expect(page.getByRole('button', { name: /^查看 / })).toHaveText([...rest, 'mail'])
+})
+
+test('部分或全部已选图标被筛掉时可核对明细，取消不改变搜索、选区、图标和历史', async ({ page }) => {
+  await importSvgFiles(page, ['arrow-up', 'arrow-down', 'mail'])
+  await button(page, '查看 arrow-up').dragTo(button(page, '查看 arrow-down'))
+  const search = page.getByRole('searchbox', { name: '搜索图标' })
+  const dialog = page.getByRole('dialog', { name: '删除 2 枚图标？' })
+  await search.fill('arrow-up')
+  await button(page, '删除图标').click()
+  await expect(dialog).toContainText('其中 1 枚不在当前搜索结果中')
+  await expect(dialog.getByText('arrow-down')).toBeHidden()
+  await dialog.getByText('查看删除明细').click()
+  const rows = dialog.getByRole('listitem')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.filter({ hasText: 'arrow-up' })).not.toContainText('搜索结果外')
+  await expect(rows.filter({ hasText: 'arrow-down' })).toContainText('搜索结果外')
+  await button(page, '取消').click()
+  await expect(search).toHaveValue('arrow-up')
+  await expect(button(page, '查看 arrow-up')).toHaveAttribute('aria-pressed', 'true')
+
+  await search.fill('mail')
+  await button(page, '删除图标').click()
+  await expect(dialog).toContainText('2 枚均不在当前搜索结果中')
+  await dialog.getByText('查看删除明细').click()
+  await expect(rows.filter({ hasText: '搜索结果外' })).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(search).toHaveValue('mail')
+  await expect(button(page, '查看 mail')).toHaveAttribute('aria-pressed', 'false')
+  await button(page, '清空搜索').click()
+  await expect(page.getByRole('button', { name: /^查看 /, pressed: true })).toHaveText(['arrow-up', 'arrow-down'])
+  await button(page, '撤销').click()
+  await expect(page.getByText('0 枚图标')).toBeVisible()
+})
