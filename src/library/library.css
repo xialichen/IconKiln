@@ -313,8 +313,8 @@
 .icon-name button:hover { color: var(--ink); background: #f6f6f5 }
 .icon-name button[type=submit] { color: #18855e }
 .icon-name button:disabled { cursor: default; opacity: .45 }
-.icon-name input[aria-invalid=true] { border-color: #b43724; outline-color: #f5baaa }
-#rename-error { color: #b43724; font-size: 13px; margin-bottom: 4px }
+.icon-name input[aria-invalid=true], .batch-rename input[aria-invalid=true] { border-color: #b43724; outline-color: #f5baaa }
+#rename-error, #batch-rename-error { color: #b43724; font-size: 13px; margin-bottom: 4px }
 .icon-details span, .import-svg p { color: var(--muted); font-size: 13px }
 .icon-details code { color: var(--ink); padding-left: 6px }
 .icon-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
@@ -523,7 +523,7 @@
 .batch-order { display: flex; gap: 6px; margin-top: 8px }
 .batch-order .lib-action { flex: 1; gap: 5px; padding-inline: 6px }
 .batch-panel p { font-size: 13px; color: var(--muted) }
-.batch-panel [aria-live] { font-size: 16px; font-weight: 600; color: var(--ink) }
+.batch-panel p[aria-live] { font-size: 16px; font-weight: 600; color: var(--ink) }
 .batch-selection { display: grid; gap: 6px; margin: 10px 0 }
 .batch-selection .lib-action { justify-content: start; font-size: 13px }
 .batch-selection span:not(.selection-label) { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums }
