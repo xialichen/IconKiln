@@ -5,20 +5,20 @@ import { BatchOrder } from './BatchOrder'
 import { BatchRename } from './BatchRename'
 import { MarkSetPicker } from './MarkSetPicker'
 
-export function BatchPanel({ project, selection, selectMatches, onSelect, onClose, onEdit, markedCount, onMark }: {
+export function BatchPanel({ project, selection, selectMatches, onSelect, onClose, onEdit, marked, markedCount, onMark }: {
   project: Project
   selection: Icon[]
   selectMatches: ReactNode
   onSelect: (ids: Set<string>) => void
   onClose: () => void
   onEdit?: (next: Project) => void
+  marked: Icon[]
   markedCount: number
   onMark: (add: boolean) => void
 }) {
-  const { icons, activeMarkSetId } = project
+  const { icons } = project
   const [scope, setScope] = useState<'selection' | 'all'>('selection')
   const targets = scope === 'selection' ? selection : icons
-  const marked = icons.filter(icon => icon.markSetIds.includes(activeMarkSetId))
   const unmarkedCount = selection.length - markedCount
   return (
     <section id="batch-panel" className="panel left-panel batch-panel" aria-label="批量操作"

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { Flag, SearchX } from 'lucide-react'
-import type { Icon } from '../projects/project'
+import { isMarked, type Icon } from '../projects/project'
 import { svgImage } from '../svg/check'
 
 export function SelectionToolbar({ matches, selection, onShowSelection, children }: {
@@ -33,7 +33,7 @@ export function IconGrid({ grid, target, renamedIndex, icons, activeMarkSetId, s
   selected: Set<string>
   onSelect: (ids: Set<string>) => void
   onDragChange: (dragging: boolean) => void
-  onMark?: (icon: Icon) => void
+  onMark?: (icon: Icon, add: boolean) => void
   currentButton: RefObject<HTMLButtonElement | null>
   onRename?: (icon: Icon) => void
   comparing: boolean
@@ -137,7 +137,7 @@ export function IconGrid({ grid, target, renamedIndex, icons, activeMarkSetId, s
         <p className="no-search-results"><SearchX size={26} aria-hidden />没有匹配的图标</p>
       )}
       {icons.map((icon, index) => {
-        const marked = icon.markSetIds.includes(activeMarkSetId)
+        const marked = isMarked(icon, activeMarkSetId)
         return (
           <div className="icon-tile" data-icon={icon.id} key={icon.id}>
             <button className="icon-view" data-located={target === icon.id || undefined}
@@ -149,7 +149,7 @@ export function IconGrid({ grid, target, renamedIndex, icons, activeMarkSetId, s
               <span>{icon.name}</span>
             </button>
             <button className="icon-mark" aria-pressed={marked} aria-label={'标记 ' + icon.name}
-              title={marked ? '取消标记' : '标记，随项目保存'} disabled={!onMark} onClick={() => onMark?.(icon)}>
+              title={marked ? '取消标记' : '标记，随项目保存'} disabled={!onMark} onClick={() => onMark?.(icon, !marked)}>
               <Flag size={15} fill={marked ? 'currentColor' : 'none'} aria-hidden />
             </button>
           </div>

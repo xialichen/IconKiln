@@ -1,7 +1,7 @@
 import type { Ref } from 'react'
 import { GitBranch, History, Redo2, Undo2, X } from 'lucide-react'
 import { historyLimit, historyOf, sameList, sameMetadata, visit, type HistoryNode } from '../projects/history'
-import { graphicVersion, type Project } from '../projects/project'
+import { graphicVersion, isMarked, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import './history.css'
 
@@ -32,7 +32,7 @@ function describe(node: HistoryNode, nodes: HistoryNode[]) {
   const original = before.find(item => item.id === icon.id)
   if (original && !sameList(original.markSetIds, icon.markSetIds)) {
     const added = icon.markSetIds.length > original.markSetIds.length
-    const set = node.markSets.find(set => original.markSetIds.includes(set.id) !== icon.markSetIds.includes(set.id))
+    const set = node.markSets.find(set => isMarked(original, set.id) !== isMarked(icon, set.id))
     const target = changes.length > 1 ? changes.length + ' 枚图标' : icon.name
     return { label: (added ? '标记 ' : '取消标记 ') + target + (set ? ' · ' + set.name : ''), icon }
   }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, X } from 'lucide-react'
 import { MarkSetPicker } from '../library/MarkSetPicker'
-import { defaultExportSettings, type ExportSettings, type Project } from '../projects/project'
+import { defaultExportSettings, isMarked, type ExportSettings, type Icon, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { ExportFont } from './ExportFont'
 import { downloadSvg } from './download'
@@ -16,12 +16,17 @@ export function useExportScope(project: Project, selected: Set<string>) {
   const { activeMarkSetId } = project
   const markedScope = settings.scope === 'marked' || settings.scope === 'unmarked'
   const markSet = project.markSets.find(set => set.id === activeMarkSetId)!
-  const ranges = useMemo(() => ({
-    all: project.icons,
-    selected: project.icons.filter(icon => selected.has(icon.id)),
-    marked: project.icons.filter(icon => icon.markSetIds.includes(activeMarkSetId)),
-    unmarked: project.icons.filter(icon => !icon.markSetIds.includes(activeMarkSetId)),
-  }), [project.icons, selected, activeMarkSetId])
+  const marks = useMemo(() => {
+    const marked: Icon[] = []
+    const unmarked: Icon[] = []
+    for (const icon of project.icons) {
+      if (isMarked(icon, activeMarkSetId)) marked.push(icon)
+      else unmarked.push(icon)
+    }
+    return { marked, unmarked }
+  }, [project.icons, activeMarkSetId])
+  const selection = useMemo(() => project.icons.filter(icon => selected.has(icon.id)), [project.icons, selected])
+  const ranges = { all: project.icons, selected: selection, ...marks }
   const icons = ranges[settings.scope]
   return {
     settings, markSet, ranges, icons,

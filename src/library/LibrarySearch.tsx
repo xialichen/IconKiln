@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
-import type { Icon, Project } from '../projects/project'
+import { isMarked, type Icon, type Project } from '../projects/project'
 import './search.css'
 
 export function searchIcons({ icons, activeMarkSetId }: Project, query: string, selected: Set<string>) {
@@ -8,7 +8,7 @@ export function searchIcons({ icons, activeMarkSetId }: Project, query: string, 
   if (!terms.length) return icons
   return icons.filter(icon => terms.some(term => {
     if (term === ':selected') return selected.has(icon.id)
-    if (term === ':marked') return icon.markSetIds.includes(activeMarkSetId)
+    if (term === ':marked') return isMarked(icon, activeMarkSetId)
     return icon.name.toLowerCase().includes(term) || icon.tags.some(tag => tag.toLowerCase().includes(term))
   }))
 }

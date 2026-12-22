@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 're
 import { Check, Download, Eye, Flag, Layers, ListChecks, Pencil, Replace, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { ExportSvg, useExportScope } from '../export/ExportSvg'
 import { QuickDownload } from '../export/QuickDownload'
-import { changeIcon, updateIcon, type Icon, type IconChange, type Project } from '../projects/project'
+import { changeIcon, isMarked, updateIcon, type Icon, type IconChange, type Project } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { applyImport, type ImportItem, type ImportReportItem } from './addIcon'
 import { BatchPanel } from './BatchPanel'
@@ -129,7 +129,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
   const { query, setQuery, matches, locate, back, renamed } = search
   const selection = scope.ranges.selected
   const quickCopy = useQuickCopy(selection)
-  const markedCount = selection.filter(icon => icon.markSetIds.includes(project.activeMarkSetId)).length
+  const markedCount = selection.filter(icon => isMarked(icon, project.activeMarkSetId)).length
   const allMarked = selection.length > 0 && selection.length === markedCount
   const panelHasPicker = left?.name === 'batch' || left?.name === 'export'
   const markAction = allMarked ? '取消标记' : '加标记'
@@ -174,7 +174,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
   function mark(targets: Set<string>, add: boolean) {
     const id = project.activeMarkSetId
     const icons = project.icons.map(icon => {
-      if (!targets.has(icon.id) || icon.markSetIds.includes(id) === add) return icon
+      if (!targets.has(icon.id) || isMarked(icon, id) === add) return icon
       const markSetIds = add ? [...icon.markSetIds, id] : icon.markSetIds.filter(set => set !== id)
       return changeIcon(icon, { markSetIds })
     })
@@ -257,7 +257,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
         )}
         {left?.name === 'batch' && (
           <BatchPanel project={project} selection={selection} onSelect={setSelected} selectMatches={selectMatches}
-            onEdit={onEdit} markedCount={markedCount} onMark={add => mark(selected, add)}
+            onEdit={onEdit} marked={scope.ranges.marked} markedCount={markedCount} onMark={add => mark(selected, add)}
             onClose={() => { setLeft(undefined); batchButton.current?.focus() }} />
         )}
         <ExportSvg project={project} scope={scope} open={left?.name === 'export'} onEdit={onEdit}
@@ -310,7 +310,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
                 <IconGrid icons={matches} selected={selected} onSelect={setSelected}
                   grid={search.grid} target={search.target} renamedIndex={renamed?.index} onDragChange={search.onDragChange}
                   activeMarkSetId={project.activeMarkSetId}
-                  onMark={onEdit && (icon => mark(new Set([icon.id]), !icon.markSetIds.includes(project.activeMarkSetId)))}
+                  onMark={onEdit && ((icon, add) => mark(new Set([icon.id]), add))}
                   comparing={comparing} currentButton={currentButton} onRename={onEdit && (icon => { setRight(undefined); setRenaming(icon.id) })} />
               </div>
             </>

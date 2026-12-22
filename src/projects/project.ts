@@ -16,6 +16,10 @@ export function graphicVersion(icon: Icon) {
   return icon.graphicId ?? icon.id
 }
 
+export function isMarked(icon: Icon, markSetId: string) {
+  return icon.markSetIds.includes(markSetId)
+}
+
 export interface MarkSet {
   id: string
   name: string
