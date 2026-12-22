@@ -1,6 +1,6 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
-import { addTag, setNote } from './fixtures/iconMetadata'
+import { home, local, organizeHome } from './fixtures/iconMetadata'
 import { importSvgFiles } from './fixtures/importSvg'
 import { calls, configureModel, delayedReply, deliver, key, test, tool, type Service } from './generation-service'
 
@@ -356,33 +356,49 @@ test('本页密钥出现在待查图形中时，服务收不到该图形的缩�
   }
 })
 
-test('本地能按独有标签找到图标，授权查库只按名称匹配且不附带整理信息', async ({ page, service }) => {
-  const tag = '私有检索词-6941'
+test('本地能按独有标签找到图标，授权查库只按名称匹配且不附带整理信息', async ({ page, service }, info) => {
   await importSvgFiles(page, ['home', 'mail'])
-  await page.getByRole('button', { name: '查看 home' }).click()
-  await addTag(page, tag)
-  await addTag(page, '内部别名-4157')
-  await setNote(page, '内部说明-9003')
-  await page.getByRole('searchbox', { name: '搜索图标' }).fill(tag)
-  await expect(page.getByRole('button', { name: /^查看 / })).toHaveText(['home'])
   await configureModel(page, service)
   const panel = await openPanel(page)
   await panel.getByRole('button', { name: '允许按需查阅当前项目图标库' }).click()
   await panel.getByLabel('图标需求').fill('画一个圆形')
+  await panel.getByRole('button', { name: '收起候选' }).click()
+  await organizeHome(page)
+  await page.getByRole('searchbox', { name: '搜索图标' }).fill(local.tag)
+  await expect(page.getByRole('button', { name: /^查看 / })).toHaveText(['home'])
+  await page.getByRole('button', { name: '查看候选' }).click()
+  await expect(panel.getByLabel('图标需求')).toHaveValue('画一个圆形')
+  expect(service.preflights).toHaveLength(0)
   expect(service.requests).toHaveLength(0)
+  const guess = tool('local', 'search_icons', { query: local.tag })
+  const next = delayedReply()
   service.replies.push(calls(
-    tool('local', 'search_icons', { query: tag }),
+    guess,
     tool('public', 'search_icons', { query: 'home' }),
-  ), deliver(final))
+    tool('browse', 'browse_icons', { limit: 1 }),
+  ), next.reply, deliver(final))
   await panel.getByRole('button', { name: '生成候选' }).click()
-  await expect(panel.getByRole('img', { name: '当前候选 proposal' })).toBeVisible()
-  expect(service.requests).toHaveLength(2)
-  expect(service.requests[0].body).not.toContain(tag)
-  // 第二次请求会回传模型自己的查询词，工具回复仍只允许名称与本次任务的标识。
+  await expect.poll(() => service.requests.length).toBe(2)
+  expect(service.requests[0].body).not.toContain(local.tag)
   const response = service.requests[1].body
   expect(JSON.parse(result(response, 'local'))).toEqual({ icons: [], nextOffset: null })
-  expect(JSON.parse(result(response, 'public'))).toEqual({
-    icons: [{ name: 'home', id: expect.any(String) }], nextOffset: null,
-  })
-  for (const request of service.requests) expect(request.body).not.toMatch(/内部别名-4157|内部说明-9003/)
+  const match = JSON.parse(result(response, 'public'))
+  const icons = [{ name: 'home', id: expect.any(String) }]
+  expect(match).toEqual({ icons, nextOffset: null })
+  expect(JSON.parse(result(response, 'browse'))).toEqual({ icons, nextOffset: 1 })
+  const id = match.icons[0].id
+  next.finish(calls(tool('read', 'get_icon', { id, format: 'svg' })))
+  await expect(panel.getByRole('img', { name: '当前候选 proposal' })).toBeVisible()
+  expect(service.requests).toHaveLength(3)
+  expect(JSON.parse(result(service.requests[2].body, 'read'))).toEqual({ id, name: 'home', svg: home.svg })
+  for (const { url, body } of service.requests) {
+    expect(url).toBe('/v1/chat/completions')
+    expect(body).not.toContain(key)
+    // 后续请求会回传模型自己给出的查询。仅排除这一次原参数，检查工具回复及其余全部内容。
+    const outbound = body.replace(JSON.stringify(guess.function.arguments), '')
+    for (const text of Object.values(local)) expect(outbound).not.toContain(text)
+    expect(outbound).not.toMatch(/markSetIds|activeMarkSetId|markSets/)
+  }
+  const requests = service.requests.map(({ url, body }) => ({ url, body: JSON.parse(body) }))
+  await writeFile(info.outputPath('requests.json'), JSON.stringify(requests, null, 2))
 })
