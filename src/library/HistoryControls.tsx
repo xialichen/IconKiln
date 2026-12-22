@@ -38,6 +38,9 @@ function describe(node: HistoryNode, nodes: HistoryNode[]) {
     return { label: (added ? '标记 ' : '取消标记 ') + target + (set ? ' · ' + set.name : ''), icon }
   }
   if (changes.length > 1) {
+    if (after.length === before.length && after.some((item, i) => item.id !== before[i].id)) {
+      return { label: '调整图标顺序', icon }
+    }
     const action = original && original.name !== icon.name ? '批量改名 ' : '批量更新 '
     return { label: action + changes.length + ' 枚图标', icon }
   }
