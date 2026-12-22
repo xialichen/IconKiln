@@ -23,9 +23,9 @@
 
 ## 复验
 
-按[本地开发说明](../../README.md#本地开发)准备依赖。运行[项目与交付测试](../../tests/metadata-boundary.spec.ts)和[受控查库测试](../../tests/library-access.spec.ts)，为每轮实物指定新目录。
+按[本地开发说明](../../README.md#本地开发)准备依赖。运行[项目与交付测试](../../tests/metadata-boundary.spec.ts)和[受控查库测试](../../tests/library-access.spec.ts)，为每轮实物指定新目录。在 `e1404ae` 上运行这两组共 15 项，全部通过。
 
 ```powershell
 $env:ICONKILN_PORT = '4563'
-npm test -- --workers=1 tests/metadata-boundary.spec.ts tests/library-access.spec.ts -g "metadata-boundary|独有标签" --output=../evidence-63
+npm test -- --workers=1 tests/metadata-boundary.spec.ts tests/library-access.spec.ts --output=../evidence-63
 ```
