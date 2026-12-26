@@ -55,7 +55,12 @@ export function MarkSetPicker({ project, onEdit, compact }: Props & { compact?: 
   return (
     <div className="mark-set-picker">
       <select aria-label="当前标记集" title={'当前标记集 · ' + active.name} value={activeMarkSetId} disabled={!onEdit}
+        onKeyDown={event => {
+          // 列表展开时，Esc 由选项处理，避免同时关闭批量操作或导出面板。
+          if (event.key === 'Escape' && event.target instanceof HTMLOptionElement) event.stopPropagation()
+        }}
         onChange={event => onEdit?.({ ...project, activeMarkSetId: event.target.value })}>
+        <button type="button" aria-hidden>{active.name}</button>
         {markSets.map(set => <option key={set.id} value={set.id}>{set.name}</option>)}
       </select>
       {!compact && (

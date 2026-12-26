@@ -17,6 +17,55 @@ button, a { cursor: pointer }
 a { color: inherit; text-decoration: none }
 :focus-visible { outline: 3px solid #f99466; outline-offset: 3px }
 svg { flex: none }
+
+/* 保留原生选择和键盘操作，展开时与「视图」菜单一致。 */
+@supports (appearance: base-select) {
+  select, select::picker(select) { appearance: base-select }
+  select { align-items: center; justify-content: space-between; cursor: pointer }
+  select:disabled { cursor: default; opacity: .55 }
+  select:enabled:open {
+    color: #a3390f;
+    background: var(--accent-soft);
+    border-color: #f3af91;
+  }
+  select::picker(select) {
+    margin-block: 6px;
+    width: max-content;
+    min-width: max(152px, anchor-size(width));
+    max-width: min(360px, 95vw);
+    max-height: min(320px, 45dvh);
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    box-shadow: 0 6px 24px #23191217;
+    background: white;
+    color: var(--ink);
+    font-size: 1rem;
+    font-weight: 400;
+  }
+  select option {
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 5px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  select option:is(:hover, :focus-visible) { background: #f6f6f5 }
+  select option:focus-visible { outline-width: 2px; outline-offset: -2px }
+  select option:checked { color: #a3390f }
+  select::picker-icon, option::checkmark {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin: 0 3px 3px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    rotate: 45deg;
+  }
+  option::checkmark { order: 1; height: 11px; margin-inline: auto 4px }
+}
+
 .app { min-height: 100dvh; display: flex; flex-direction: column }
 .topbar, .brand, .save, .back, .library-tools, footer, .projects a {
   display: flex;

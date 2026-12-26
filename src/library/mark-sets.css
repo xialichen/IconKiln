@@ -25,6 +25,12 @@
   text-overflow: ellipsis;
   cursor: pointer;
 }
+.mark-set-picker select > button {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .mark-set-picker > button {
   display: grid;
   place-items: center;

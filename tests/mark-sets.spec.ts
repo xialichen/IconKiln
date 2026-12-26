@@ -16,6 +16,30 @@ async function createSet(page: Page, name: string) {
   await button(page, '创建标记集').click()
 }
 
+test('标记集长名称不挤出工具栏，可展开选择，Esc 只收起列表', async ({ page }) => {
+  await importSvgFiles(page, ['home'])
+  const name = '官网-' + 'navigation'.repeat(6)
+  await createSet(page, name)
+  const picker = sets(page)
+  const longOption = picker.getByRole('option', { name })
+  await picker.click()
+  await expect(longOption).toBeInViewport({ ratio: 1 })
+  for (const element of [picker, longOption]) {
+    expect(await element.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+  await picker.getByRole('option', { name: '默认标记集' }).click()
+  await expect(picker).toHaveAttribute('title', /默认标记集/)
+
+  await button(page, '批量操作').click()
+  await picker.click()
+  await page.keyboard.press('ArrowDown')
+  await expect(longOption).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(picker).toBeFocused()
+  await expect(picker).toHaveAttribute('title', /默认标记集/)
+  await expect(button(page, '收起批量操作')).toBeVisible()
+})
+
 test('新建空标记集可撤销、重做，切换标记集保留选区且不增加历史', async ({ page }) => {
   await importSvgFiles(page, ['home', 'mail'])
   await button(page, '标记 home').click()
