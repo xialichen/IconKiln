@@ -52,7 +52,11 @@ async function prepare(page, model, scenario) {
   await page.getByLabel('模型名').fill(model)
   await page.getByLabel('API Key').fill(crypto.randomUUID())
   await click(/^关闭$/)
-  if (scenario === 'library') await click('允许按需查阅当前项目图标库')
+  if (scenario === 'library') {
+    await page.getByLabel('模型与权限').click()
+    await click('允许按需查阅当前项目图标库')
+    await page.getByLabel('模型与权限').click()
+  }
   if (scenario === 'custom') {
     await click(/项目 AI 指令/)
     await page.getByRole('textbox', { name: '项目 AI 指令' }).fill(custom)
@@ -135,7 +139,7 @@ async function run(browser, provider, scenario) {
     page.setDefaultTimeout(10_000)
     await prepare(page, provider.model, scenario)
     const panel = page.getByRole('region', { name: '候选区' })
-    await expect(panel.getByRole('button', { name: '生成候选' })).toBeEnabled({ timeout: 130_000 })
+    await expect(panel.getByRole('button', { name: '停止生成' })).toBeHidden({ timeout: 130_000 })
     const candidates = await panel.getByRole('button', { name: /预览候选/ }).locator('img').evaluateAll(styles)
     const referenced = await panel.getByText(/^参考图 · /).isVisible()
     const file = output + '/' + provider.name + '-' + scenario + '.png'

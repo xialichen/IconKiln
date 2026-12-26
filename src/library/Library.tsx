@@ -282,7 +282,7 @@ export function Library({ project, sourceSession, onEdit, selected, setSelected,
                 {selectMatches}
                 {current && comparing && <>{renameForm || renameButton}{replaceButton}{renameNotice}</>}
                 {current && (
-                  <button className="lib-action generation" title="从这枚图标开始一组新候选" disabled={!onEdit} onClick={() => onModify(current)}>
+                  <button className="lib-action generation" title="从这枚图标的库内版本开始修改" disabled={!onEdit} onClick={() => onModify(current)}>
                     <Sparkles size={16} aria-hidden />AI 修改
                   </button>
                 )}

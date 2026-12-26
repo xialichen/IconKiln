@@ -6,7 +6,9 @@ import { calls, configureModel, delayedReply, deliver, key, test, tool, type Ser
 
 async function openPanel(page: Page) {
   await page.getByRole('button', { name: '生成图标' }).click()
-  return page.getByRole('region', { name: '候选区' })
+  const panel = page.getByRole('region', { name: '候选区' })
+  await panel.getByLabel('模型与权限').click()
+  return panel
 }
 
 test('授权只记住当前项目和连接，切换后隔离，项目备份与恢复副本不携带授权', async ({ page, service }) => {
@@ -245,7 +247,7 @@ test('模型只取参考图预览时不夹带源码，参考图标明名称，�
   await panel.getByLabel('图标需求').fill('参考其他图标，改成亮色')
   const next = delayedReply()
   service.replies.push(calls(tool('find', 'search_icons', { query: 'untouched' })), next.reply, deliver(final))
-  await panel.getByRole('button', { name: '生成候选' }).click()
+  await panel.getByRole('button', { name: '生成修改稿' }).click()
   await expect.poll(() => service.requests.length).toBe(2)
   const { id } = JSON.parse(result(service.requests[1].body, 'find')).icons[0]
   next.finish(calls(tool('look', 'get_icon', { id, format: 'preview', size: 32 })))

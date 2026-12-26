@@ -1,169 +1,281 @@
 .library .generation { color: #b23f12; background: #fff6f0; border-color: #ffd6c1 }
 .library .generation:hover { background: var(--accent-soft) }
-
-.candidate-panel[hidden] { display: none }
 .candidate-panel {
-  --inset: 20px;
-  min-width: 0;
+  --inset: clamp(16px, 1.5vw, 24px);
+  --rust: #b33c0a;
+  --pale: #fff6ef;
   grid-area: compare;
+  container-type: inline-size;
+  min-width: 0;
   min-height: 0;
-  overflow: auto;
-  padding: 0 var(--inset) var(--inset);
-  border-left: 1px solid var(--line);
   background: white;
+  border-left: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  font-size: 13px;
+  overflow: auto;
   overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: #d5d4d0 transparent;
 }
-.candidate-panel p, .candidate-row { color: var(--muted); font-size: 13px }
-.candidate-row { display: flex; align-items: center; gap: 7px }
-.candidate-heading {
-  min-height: 52px;
-  border-bottom: 1px solid var(--line);
-  margin: 0 calc(-1 * var(--inset));
-  padding-inline: var(--inset);
-}
-.candidate-heading > svg, .candidate-empty > svg { color: var(--accent) }
-.candidate-heading h2 { font-size: 18px; color: var(--ink) }
-.candidate-heading code { white-space: nowrap; font: 12px Consolas, monospace }
-.candidate-heading .model-open { display: flex; align-items: center; gap: 5px; color: #a3390f; margin-left: auto }
-.candidate-plain, .candidate-sizes button {
-  display: grid;
-  place-items: center;
-  padding: 6px;
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-}
-.candidate-panel .candidate-warning {
-  color: #8b390f;
-  background: #fff7ed;
-  padding: 8px 12px;
-  border-radius: 8px;
-}
-.candidate-panel .candidate-note { font-size: 12px; text-align: center }
-.candidate-confirm { flex-wrap: wrap }
-.candidate-confirm .lib-action { flex: 1; padding-inline: 10px }
-.candidate-confirm .lib-action.primary { min-width: 0 }
-.candidate-confirm .candidate-plain { max-width: 27%; display: flex }
-.candidate-plain:hover, .candidate-sizes { background: #f3f3f2 }
-.candidate-sizes { display: flex; border-radius: 8px; padding: 3px }
-.candidate-sizes button { padding: 3px 9px }
-.candidate-sizes button[aria-pressed=true] { color: var(--ink); background: white; box-shadow: 0 1px 3px #2927241c }
-.candidate-heading h2, .candidate-confirm span, .candidate-panel strong, .candidate-card span {
-  white-space: nowrap;
+.candidate-panel > * { flex: none }
+.candidate-panel :is(h2, h3, strong), .candidate-panel button span, .gallery-actions span, .canvas-picture small,
+.canvas-reference, .candidate-recipient summary bdi {
+  min-width: 0;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
-  max-width: 100%;
 }
-.candidate-panel strong { color: var(--ink); margin-right: auto }
-.candidate-comparison { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px }
-.candidate-comparison small { font-size: 12px; color: var(--muted); background: white; padding-inline: 5px }
-.candidate-comparison > :last-child small { color: #a3390f; font-weight: 600 }
-.candidate-card .candidate-saved { color: #18855e; font-weight: 600 }
-.candidate-actions { flex-wrap: wrap }
-.candidate-actions select { margin-right: auto }
-.candidate-actions button:enabled { color: #a3390f; font-weight: 600 }
-.candidate-plain:disabled { opacity: .55; cursor: default }
-.candidate-board {
-  display: grid;
-  place-items: center;
-  min-height: 116px;
+.candidate-panel h3 { font-size: 14px; font-weight: 600; margin-right: auto }
+.candidate-panel small { color: var(--muted); font-weight: 400; font-size: 12px }
+.candidate-panel img { object-fit: contain; display: block }
+.candidate-row { display: flex; align-items: center; gap: 7px; min-width: 0 }
+.candidate-panel button:not(.lib-action, dialog *) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 4px 7px;
+  border-radius: 7px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.candidate-panel button.quiet { font-size: 12px; padding: 4px 6px; color: var(--muted) }
+.candidate-panel button.outlined { border-color: #dcdcd9; padding: 4px 11px }
+.candidate-panel button.add-one { color: var(--rust); background: var(--pale); border-color: #ffd7bd }
+.candidate-panel button:not(.lib-action, [aria-pressed=true], dialog *):enabled:hover { color: var(--rust); background: var(--accent-soft) }
+.candidate-panel button:disabled { cursor: default; opacity: .55 }
+.candidate-panel .lib-action { min-height: 33px; font-size: 13px; padding: 5px 12px; gap: 5px }
+.candidate-heading {
+  border-bottom: 1px solid var(--line);
+  min-height: 48px;
+  padding: 0 calc(var(--inset) - 5px) 0 var(--inset);
+  gap: 3px;
+}
+.candidate-heading h2 { font-size: 16px; margin-right: auto }
+.candidate-heading > svg { color: var(--accent); margin-right: 4px }
+.candidate-heading button.quiet { padding: 6px; width: 29px; height: 30px }
+.candidate-heading .count { white-space: nowrap; font-size: 11px; padding-inline: 5px; margin-right: 4px }
+.candidate-modes {
+  margin: 13px var(--inset) 0;
+  padding: 3px;
+  background: #f2f2f0;
   border-radius: 9px;
-  background: repeating-conic-gradient(#f5f5f4 0 25%, white 0 50%) center / 16px 16px;
-  border: 1px solid var(--line);
-  margin-top: 10px;
+  display: flex;
+  gap: 3px;
 }
-.candidate-empty {
-  flex: 1;
-  align-content: center;
-  padding: 24px 12px;
-  background: radial-gradient(circle, #ebdfd9 .8px, transparent 1px) center / 18px 18px, #fffcfa;
-  margin-top: 0;
+.candidate-modes button { flex: 1; min-height: 31px; color: var(--muted); font-weight: 550 }
+.candidate-panel .candidate-modes button[aria-pressed=true] {
+  background: white;
+  color: var(--rust);
+  box-shadow: 0 1px 3px #20181018, 0 0 0 1px #2a201007;
 }
-.candidate-empty h3 { margin: 14px 0 4px }
-.candidate-rounds { min-height: 116px; max-height: 32dvh; overflow: auto }
-.candidate-rounds .candidate-row { padding-block: 5px; white-space: nowrap }
-.candidate-row select, .candidate-row button { flex-shrink: 0 }
-.candidate-panel select { border: 1px solid var(--line); background: white; border-radius: 6px; padding: 4px }
-.candidate-cards {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 9px;
+.candidate-note { margin: 0 var(--inset); padding: 7px 0; gap: 3px; border-top: 1px solid #efefed }
+.candidate-note small { margin-right: auto; font-size: 11px; text-wrap: balance }
+.candidate-note button.quiet { max-width: 28%; padding-inline: 3px }
+.candidate-panel .candidate-warning, .candidate-panel [role=alert] {
+  max-height: 70px; margin: 9px var(--inset) 0; padding: 5px 9px; overflow: auto;
+  border-radius: 8px; font-size: 12px; background: #fff4ee; color: #9b3416;
 }
-.candidate-card { position: relative }
-.candidate-card button {
+
+/* 请求的对象和操作按钮留在输入区内，完整接收方与能力说明可展开。 */
+.candidate-compose { padding: 13px var(--inset) 10px }
+.candidate-input {
+  padding: 10px 12px;
+  border: 1px solid #d9d8d4;
+  border-radius: 13px;
+  box-shadow: 0 1px 4px #28231909;
+}
+.candidate-input:focus-within { border-color: #ec885d; box-shadow: 0 0 0 3px var(--accent-soft) }
+.input-context { font-size: 12px; font-weight: 600; color: var(--rust); min-height: 22px; gap: 5px }
+.input-context > small { border-left: 1px solid var(--line); margin-left: 4px; padding-left: 9px; line-height: 1.15 }
+.input-context button.quiet { margin-left: auto; color: var(--rust); padding: 2px 4px }
+.candidate-source {
+  display: inline-flex; align-items: center; min-width: 0; gap: 7px;
+  background: #f6f5f3; color: var(--ink); padding: 3px 8px; border-radius: 6px;
+}
+.candidate-source small { white-space: nowrap }
+.candidate-source img { flex: none }
+.candidate-input textarea {
   width: 100%;
+  display: block;
+  height: 47px;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 8px 0 6px;
+  padding: 0;
+  resize: none;
+  outline: none;
+}
+.candidate-input textarea::placeholder { color: #858580 }
+.input-controls { gap: 6px; flex-wrap: wrap }
+.model-options select { border: 1px solid var(--line); padding: 4px 5px; background: white; border-radius: 6px; color: #5a5b56; font-size: 12px }
+.input-controls .lib-action { margin-left: auto }
+.candidate-panel .connect-hint, .candidate-panel .grant { color: var(--rust) }
+.candidate-examples { display: flex; gap: 6px }
+.candidate-panel .candidate-examples button { border-color: var(--line); font-size: 12px; color: #63645e; padding: 4px 8px }
+.model-options { flex-wrap: wrap; padding-top: 6px }
+.candidate-panel .model-options .grant { white-space: normal; text-align: left }
+.candidate-recipient, .candidate-compose p { color: var(--muted); font-size: 12px }
+.candidate-recipient summary { display: flex; align-items: center; gap: 6px; cursor: pointer; padding-top: 7px }
+.candidate-recipient summary span { margin-right: auto; flex: none }
+.candidate-recipient summary:hover { color: var(--rust) }
+.candidate-recipient[open] summary svg:last-child { transform: rotate(180deg) }
+.candidate-recipient p { margin-top: 4px }
+.candidate-recipient bdi { direction: ltr }
+
+/* 新图标按描述倒序排列。选择预览和勾选入库是独立操作。 */
+.candidate-panel .generation-empty {
+  min-height: 118px;
+  flex: 1;
   display: grid;
   justify-items: center;
-  gap: 9px;
-  background: white;
+  align-content: center;
+  gap: 7px;
+  text-align: center;
+  margin: 2px var(--inset) 12px;
+  background: radial-gradient(#e6e4df .85px, transparent 1px) center / 16px 16px, #fbfbfa;
+  border-radius: 11px;
   border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 19px 6px 7px;
-  font-size: 12px;
 }
-.candidate-card button:hover { border-color: #ee996e }
-.candidate-card button[aria-pressed=true] { border-color: var(--accent); background: #fff8f4 }
-.candidate-panel [role=alert] { flex: none; max-height: 76px; overflow: auto; background: #fff5f1; border-radius: 6px; padding: 5px 10px }
-.candidate-panel [role=alert] p { color: #b43724 }
-.candidate-compose {
-  border: 1px solid #d9d9d7;
-  border-radius: 10px;
-  padding: 12px;
-  margin-top: auto;
+.generation-empty h3 { margin: 4px 0 0; font-size: 16px }
+.generation-empty p { width: min(76%, 22em); font-size: 12px; color: var(--muted) }
+.generation-empty svg { color: var(--accent) }
+.gallery-heading { padding: 8px var(--inset) 2px; border-top: 1px solid var(--line) }
+.candidate-sizes { display: flex; align-items: center; gap: 1px }
+.candidate-sizes small { padding-inline: 4px }
+.candidate-panel .canvas-tools { overflow-x: auto; scrollbar-width: thin }
+.candidate-panel .candidate-sizes button { padding: 2px 7px; font-size: 12px; color: var(--muted); border-radius: 5px }
+.candidate-panel .candidate-sizes button[aria-pressed=true] { background: #efefec; color: var(--ink); font-weight: 600 }
+.candidate-panel .generation-list {
+  flex: 1;
+  min-height: 105px;
+  overflow: auto;
+  padding: 0 var(--inset);
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
 }
-.candidate-compose:focus-within { border-color: #e98451; box-shadow: 0 0 0 2px #fff1e8 }
-.candidate-compose .candidate-row.candidate-source { flex-wrap: nowrap; margin: 0 0 4px }
-.candidate-source img { flex: none }
-.candidate-compose textarea { display: block; border: none; outline: none; resize: vertical; width: 100%; padding: 0 }
-.candidate-compose .candidate-row { margin-top: 8px; flex-wrap: wrap }
-.candidate-compose select { background: white; color: var(--ink); border: 0; font-size: 13px }
-.candidate-recipient .candidate-plain { color: #a3390f; font-weight: 600 }
-.candidate-permission { justify-content: space-between; flex-wrap: wrap }
-.candidate-permission .candidate-plain { padding: 3px 0; font-size: 12px }
-.candidate-permission .instructions-open { display: flex; gap: 4px }
-.instructions-open span { color: var(--muted); font-weight: 400 }
-.candidate-recipient bdi { color: var(--ink) }
-.candidate-recipient p { font-size: 12px }
-.candidate-compose button { margin-left: auto }
+.generation-list section { padding: 9px 0 13px }
+.generation-list section + section { border-top: 1px solid #eeedea }
+.result-heading { margin-bottom: 7px; min-height: 26px }
+.result-heading strong { margin-right: auto; font-weight: 500; color: #53534f }
+.result-heading button.quiet { padding-block: 2px }
+.generation-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px }
+.generation-card { min-width: 0; position: relative }
+.candidate-panel .generation-card button {
+  width: 100%; min-height: 76px; border: 1px solid var(--line);
+  border-radius: 9px; background: #fbfbfa; padding: 14px 8px;
+}
+.generation-card img { max-width: 100% }
+.generation-card input {
+  position: absolute; top: 6px; right: 6px; margin: 0;
+  width: 15px; height: 15px; accent-color: #dc480e; cursor: pointer;
+}
+.generation-card input:disabled { opacity: .42; cursor: default }
+@media (hover: hover) {
+  .generation-cards:not([data-multiple]) .generation-card:not(:hover, :focus-within) input:not(:checked) { opacity: 0 }
+}
+.generation-card small { position: absolute; right: 5px; bottom: 1px; font-size: 10px; color: #18855e }
+.candidate-panel .generation-card button[aria-pressed=true], .candidate-panel .version-strip button[aria-pressed=true],
+.candidate-panel .edit-rail button[aria-pressed=true] {
+  border-color: #ec682e; box-shadow: inset 0 0 0 .5px #ec682e; background: var(--pale); color: var(--rust);
+}
+.candidate-panel .generation-card:has(:checked) button { background: var(--accent-soft) }
+.gallery-confirm { padding: 8px var(--inset); justify-content: flex-end; border-top: 1px solid var(--line) }
+.gallery-actions { margin-top: 9px }
+.gallery-actions span { margin-right: auto; font-size: 12px; color: var(--muted) }
 
-@media (min-width: 791px) and (max-height: 860px) {
-  .candidate-panel { gap: 4px; --inset: 12px; padding-bottom: 6px }
-  .candidate-actions .candidate-plain { padding-block: 3px }
-  .candidate-recipient { line-height: 1.4 }
-  .candidate-panel .lib-action { padding-block: 5px; min-height: 32px; font-size: 13px }
-  .candidate-rounds { min-height: 96px }
-  .candidate-rounds .candidate-row { padding-block: 1px; font-size: 12px }
+/* 修改记录在左侧，当前作品的所有可选版本留在画布下方。 */
+.candidate-panel .edit-area { display: flex; flex: 1; margin-top: 12px; border-block: 1px solid var(--line); min-height: 220px }
+.edit-rail {
+  display: flex; flex-flow: column; gap: 8px; align-items: center;
+  flex: none; width: 59px; padding-top: 12px; background: #f7f7f5; border-right: 1px solid #eeedea;
+}
+.edit-rail > div { display: flex; flex-flow: column; gap: 8px; overflow: auto; padding: 2px 0 10px; scrollbar-width: thin; width: 100%; align-items: center }
+.candidate-panel .edit-rail button { flex: none; border: 1px solid #e5e5e2; width: 40px; height: 40px; padding: 0; background: white }
+.candidate-panel .edit-rail > button { color: var(--muted); background: transparent; border: 1px dashed #c8c7c2 }
+.edit-focus { padding: 12px 15px 14px; display: flex; flex-flow: column; min-width: 0; gap: 11px; flex: 1; overflow: auto; scrollbar-width: thin }
+.edit-focus > * { flex: none }
+.edit-focus > .candidate-row { min-height: 27px }
+.edit-focus .edit-canvas {
+  container-type: size; flex: 1; min-height: 138px; display: flex; flex-direction: column; align-items: center;
+  border-radius: 12px; padding: 12px; border: 1px solid var(--line);
+  background: radial-gradient(#dfdedb .8px, transparent 1px) center / 15px 15px, #fafaf9;
+}
+.canvas-pair { width: 100%; display: flex; align-items: center; justify-content: center; flex: 1; gap: 8px; padding-bottom: 9px; min-height: 0 }
+.edit-focus .edit-canvas:not([data-fit]) { container-type: inline-size; min-height: max-content; flex-basis: auto }
+.edit-canvas:not([data-fit]) .canvas-pair { flex: 1 0 auto }
+.canvas-pair > svg { color: #96948d }
+.canvas-picture { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 12px }
+.edit-canvas[data-fit] .canvas-picture img { max-width: 100%; max-height: max(38px, 100cqh - 74px) }
+.canvas-picture small { max-width: 100%; background: #fafaf9; padding: 1px 5px; border-radius: 5px }
+.canvas-picture + svg + .canvas-picture small { color: var(--rust); background: var(--accent-soft) }
+.canvas-tools {
+  display: flex; align-items: center; width: fit-content; max-width: 100%; padding: 2px;
+  background: white; border-radius: 8px; border: 1px solid var(--line); box-shadow: 0 2px 4px #21191208;
+}
+.canvas-tools > button[aria-pressed=true] { color: var(--rust) }
+.canvas-reference, .edit-hint { text-align: center }
+.version-strip, .version-strip > div { display: flex; gap: 6px }
+.version-strip { min-width: 0; overflow-x: auto; position: relative; padding: 1px; scrollbar-width: thin }
+.candidate-panel .version-strip button { border: 1px solid var(--line); padding: 7px 6px; font-size: 12px; flex: none }
+.edit-confirm .lib-action { flex: 1; min-width: 0; padding-inline: 6px }
+
+@media (max-height: 850px) {
   .candidate-heading { min-height: 42px }
-  .candidate-panel [role=alert] { min-height: 32px; max-height: 36px }
-  .candidate-compose textarea { height: 26px }
-  .candidate-board { min-height: 88px; margin-top: 5px }
-  .candidate-compose { padding: 8px }
-  .candidate-compose .candidate-row { margin-top: 0 }
-  .candidate-card button { gap: 4px; padding-block: 11px 5px }
+  .candidate-modes { margin-top: 9px }
+  .candidate-modes button { min-height: 28px }
+  .candidate-compose { padding-block: 9px }
+  .candidate-input { padding: 7px 10px }
+  .candidate-input textarea { height: 38px; line-height: 1.35; margin: 5px 0 }
+  .candidate-recipient summary { padding-top: 4px }
+  .candidate-panel .edit-area { margin-top: 9px }
+  .edit-focus { padding-block: 7px 9px; gap: 7px }
+  .edit-focus .edit-canvas { padding-block: 4px; min-height: 132px }
+  .canvas-pair { padding-bottom: 3px }
+  .canvas-picture small { line-height: 15px }
+  .canvas-picture { gap: 5px }
+  .candidate-note { padding-block: 3px }
+  .candidate-panel [role=alert] { max-height: 38px; margin-top: 6px }
 }
-
+@media (max-height: 745px) {
+  .candidate-panel .edit-area { min-height: 246px }
+  .candidate-input textarea { height: 23px }
+  .edit-focus { gap: 4px; padding-block: 5px }
+  .edit-focus .edit-canvas { min-height: 116px; padding-block: 2px }
+  .edit-canvas[data-fit] .canvas-picture img { max-height: max(38px, 100cqh - 62px) }
+  .canvas-pair { padding-bottom: 2px }
+  .canvas-picture { gap: 2px }
+  .canvas-picture small { line-height: 14px; padding-block: 0 }
+  .candidate-note { padding-block: 0 }
+}
+@container (max-width: 428px) {
+  .candidate-heading button.quiet { width: 26px; padding-inline: 4px }
+  .candidate-panel .candidate-sizes button { padding-inline: 5px }
+  .candidate-panel .edit-rail { width: 50px }
+  .candidate-panel .edit-rail button { width: 36px; height: 36px }
+  .edit-focus { padding-inline: 11px }
+  .gallery-heading { gap: 3px }
+  .candidate-panel .lib-action { font-size: 12px; padding-inline: 8px }
+  .candidate-note { gap: 2px }
+}
+@container (max-width: 365px) {
+  .candidate-panel .candidate-sizes button { padding-inline: 3px }
+  .candidate-heading .count, .edit-confirm svg, .gallery-heading button svg { display: none }
+  .candidate-panel .edit-rail { width: 43px }
+  .edit-focus { padding-inline: 7px }
+  .edit-focus .edit-canvas { padding-inline: 4px }
+  .canvas-pair { gap: 4px }
+  .candidate-input .input-controls { gap: 3px }
+  .input-controls button.quiet { padding-inline: 1px }
+  .candidate-examples button:last-child { display: none }
+}
 @media (max-width: 790px) {
-  .candidate-panel { width: 100%; order: -1; border-left: 0; border-bottom: 1px solid var(--line); --inset: 14px }
-  .candidate-cards { grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)) }
+  .candidate-panel { order: -1; flex: none; height: clamp(540px, 85dvh, 780px); border-left: 0; border-bottom: 1px solid var(--line); --inset: 14px }
+  .library[data-comparing] .selection-toolbar { flex-wrap: wrap; gap: 6px }
 }
-
-@media (max-width: 390px) {
-  .candidate-permission { gap: 4px }
-  .instructions-open svg { display: none }
-}
-
-.candidate-card small { position: absolute; top: 6px; left: 8px; color: var(--muted); font-size: 11px }
-.candidate-card input {
-  position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: #d9460e;
-  cursor: pointer;
-}
-.candidate-card:has(:checked) button { background: var(--accent-soft) }

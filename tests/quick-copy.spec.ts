@@ -149,7 +149,7 @@ test('单选复制库内 SVG，候选只有确认替换后才能复制到', asyn
   await page.getByRole('button', { name: 'AI 修改' }).click()
   const panel = page.getByRole('region', { name: '候选区' })
   await panel.getByLabel('图标需求').fill('改成向下的箭头')
-  await panel.getByRole('button', { name: '生成候选' }).click()
+  await panel.getByRole('button', { name: '生成修改稿' }).click()
   await expect(panel.getByRole('img', { name: '当前候选 flipped' })).toBeVisible()
   const copy = toolbar(page).getByRole('button', { name: '复制 SVG' })
   await copy.click()

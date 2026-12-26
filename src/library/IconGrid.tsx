@@ -39,6 +39,8 @@ export function IconGrid({ grid, target, renamedIndex, icons, activeMarkSetId, s
   comparing: boolean
 }) {
   useLayoutEffect(() => {
+    // 窄屏时候选区在图标库上方。打开或入库后保留用户当前的创作位置。
+    if (comparing && matchMedia('(max-width: 790px)').matches) return
     if (!drag.current) currentButton.current?.scrollIntoView({ block: 'nearest' })
   }, [selected, comparing, currentButton])
 

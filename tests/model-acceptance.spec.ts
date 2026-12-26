@@ -113,8 +113,8 @@ for (const mode of ['直接交稿', '试画 8 版再交稿']) {
         service.replies.push(calls(tool(candidate.name, 'render_svg', { svg: candidate.svg, size })))
       }
       service.replies.push(deliver(...delivered))
-      await panel.getByRole('button', { name: '生成候选' }).click()
-      const round = panel.getByRole('group', { name: task === 1 ? '第 2 轮' : '第 1 轮' })
+      await panel.getByRole('button', { name: task ? '生成修改稿' : '生成候选' }).click()
+      const round = panel.getByRole('group', { name: prompt, exact: true })
       await expect(round.getByRole('button', { name: /预览候选/ })).toHaveCount(3)
       const requests = service.requests.slice(count)
       expect(requests.length).toBe(drafts.length + 1)
@@ -151,7 +151,10 @@ for (const action of ['停止生成', '撤回查库授权']) {
     const diagnostics: string[] = []
     page.on('console', message => diagnostics.push(message.text()))
     const panel = await prepare(page, service)
-    if (action === '撤回查库授权') await panel.getByRole('button', { name: '允许按需查阅当前项目图标库' }).click()
+    if (action === '撤回查库授权') {
+      await panel.getByLabel('模型与权限').click()
+      await panel.getByRole('button', { name: '允许按需查阅当前项目图标库' }).click()
+    }
     const [ready, more] = samples(0)
     const late = delayedReply()
     service.replies.push(calls(
@@ -219,6 +222,7 @@ test('查库授权按连接和项目隔离，逐次核对发送记录、项目�
   }
 
   await request('initial', false)
+  await panel.getByLabel('模型与权限').click()
   await allow.click()
   await request('adopted', true)
   await panel.getByRole('checkbox', { name: '勾选候选 adopted' }).check()

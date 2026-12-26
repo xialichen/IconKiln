@@ -33,6 +33,12 @@ function useSettings(projectId: string) {
   }
 
   const dialog = useRef<HTMLDialogElement>(null)
+  const [dialogView, setDialogView] = useState<'connection' | 'history'>('connection')
+  function openDialog(view: 'connection' | 'history') {
+    setDialogView(view)
+    dialog.current?.showModal()
+  }
+
   const [{ address, model }, setFields] = useState(savedConnection)
   const [notice, setNotice] = useState('')
   const [key, setKey] = useState('')
@@ -125,7 +131,7 @@ function useSettings(projectId: string) {
   }
 
   return {
-    dialog, address, model, editConnection, changeKey, save, notice, target, connection,
+    dialog, dialogView, openDialog, address, model, editConnection, changeKey, save, notice, target, connection,
     key, signal: session.signal, access, changeGrant, grantNotice, records, record,
   }
 }
@@ -144,7 +150,7 @@ export function useModel() {
 }
 
 export function ModelSettings() {
-  const { dialog, address, model, editConnection, changeKey, save, notice, target, connection, key, signal, records, record } = useModel()
+  const { dialog, dialogView, address, model, editConnection, changeKey, save, notice, target, connection, key, signal, records, record } = useModel()
   const active = useRef<AbortController | null>(null)
   const [pending, setPending] = useState(false)
 
@@ -181,44 +187,46 @@ export function ModelSettings() {
   return (
     <dialog className="model-dialog" ref={dialog} aria-labelledby="model-title">
       <div className="model-title">
-        <h2 id="model-title">模型连接</h2>
+        <h2 id="model-title">{dialogView === 'history' ? '本页发送记录' : '模型连接'}</h2>
         <button aria-label="关闭" onClick={() => dialog.current?.close()}><X size={18} /></button>
       </div>
-      <p>浏览器直连兼容 Chat Completions 的服务。</p>
-      <div className="model-fields">
-        <label>服务地址
-          <input value={address} placeholder="https://example.com/v1" spellCheck={false}
-            autoComplete="off" onChange={e => editConnection(e.target.value, model)} />
-        </label>
-        <label>模型名
-          <input value={model} placeholder="输入模型名" spellCheck={false}
-            autoComplete="off" onChange={e => editConnection(address, e.target.value)} />
-        </label>
-      </div>
-      <div className="model-key">
-        <label htmlFor="model-key">API Key</label>
-        <button onClick={() => changeKey('')} disabled={!key}>清除本页密钥</button>
-      </div>
-      <input id="model-key" type="password" autoComplete="off" placeholder="仅供本页认证" disabled={'reason' in target && target.reason === 'unsupportedKey'}
-        value={key} onChange={e => changeKey(e.target.value)} aria-describedby="model-policy" />
-      <p id="model-policy">只用服务方允许网页使用的密钥。刷新、离开或更换地址后需重新填写。</p>
+      {dialogView === 'connection' && <>
+        <p>浏览器直连兼容 Chat Completions 的服务。</p>
+        <div className="model-fields">
+          <label>服务地址
+            <input value={address} placeholder="https://example.com/v1" spellCheck={false}
+              autoComplete="off" onChange={e => editConnection(e.target.value, model)} />
+          </label>
+          <label>模型名
+            <input value={model} placeholder="输入模型名" spellCheck={false}
+              autoComplete="off" onChange={e => editConnection(address, e.target.value)} />
+          </label>
+        </div>
+        <div className="model-key">
+          <label htmlFor="model-key">API Key</label>
+          <button onClick={() => changeKey('')} disabled={!key}>清除本页密钥</button>
+        </div>
+        <input id="model-key" type="password" autoComplete="off" placeholder="仅供本页认证" disabled={'reason' in target && target.reason === 'unsupportedKey'}
+          value={key} onChange={e => changeKey(e.target.value)} aria-describedby="model-policy" />
+        <p id="model-policy">只用服务方允许网页使用的密钥。刷新、离开或更换地址后需重新填写。</p>
 
-      <div className="model-recipient">
-        <div><ArrowUpRight size={16} aria-hidden="true" />接收方</div>
-        {!address ? <p>填写服务地址后可核对实际请求网址。</p>
-          : 'reason' in target ? <p role="alert">{target.message}</p>
-          : <p><bdi>{target.endpoint}</bdi> · <bdi>{target.model || '待填写模型名'}</bdi></p>}
-        <p>仅发送独立样本，不含项目内容或候选。测试可能产生费用。</p>
-      </div>
-      <div className="model-actions">
-        <button className="model-test" disabled={!connection?.model || !key.trim() || pending}
-          onClick={testConnection}>测试连接</button>
-        {pending && <button onClick={() => active.current?.abort()}>停止测试</button>}
-        <button disabled={!connection?.model} onClick={save}>保存连接</button>
-      </div>
-      <p role="status">{notice || '本机保存服务地址和模型名，查库授权按项目和连接单独保存。'}</p>
+        <div className="model-recipient">
+          <div><ArrowUpRight size={16} aria-hidden="true" />接收方</div>
+          {!address ? <p>填写服务地址后可核对实际请求网址。</p>
+            : 'reason' in target ? <p role="alert">{target.message}</p>
+            : <p><bdi>{target.endpoint}</bdi> · <bdi>{target.model || '待填写模型名'}</bdi></p>}
+          <p>仅发送独立样本，不含项目内容或候选。测试可能产生费用。</p>
+        </div>
+        <div className="model-actions">
+          <button className="model-test" disabled={!connection?.model || !key.trim() || pending}
+            onClick={testConnection}>测试连接</button>
+          {pending && <button onClick={() => active.current?.abort()}>停止测试</button>}
+          <button disabled={!connection?.model} onClick={save}>保存连接</button>
+        </div>
+        <p role="status">{notice || '本机保存服务地址和模型名，查库授权按项目和连接单独保存。'}</p>
+      </>}
       <section className="model-log" aria-label="本页发送记录" aria-live="polite">
-        <h3><History size={16} aria-hidden="true" />本页发送记录</h3>
+        {dialogView === 'connection' && <h3><History size={16} aria-hidden="true" />本页发送记录</h3>}
         {records.length === 0 ? <p>本页还没有发送请求。</p> : (
           <ol>
             {records.map(({ endpoint, model, kind, summary, result }, index) => (

@@ -3,14 +3,10 @@ import { ChevronRight, CircleAlert, CircleCheck, Folders, LoaderCircle, Sparkles
 import { importIcons } from './library/addIcon'
 import { AiInstructionsDialog } from './model/AiInstructions'
 import { CandidatePanel } from './model/CandidatePanel'
+import { useCandidateWorkspace } from './model/useCandidateWorkspace'
 import type { SourceSession } from './library/SourceEditor'
 import { Library } from './library/Library'
 import { graphicVersion, updateIcon, colorOf, type Icon, type Project } from './projects/project'
-
-interface CandidateGroup {
-  id: number
-  original?: Icon
-}
 
 export function Workbench({ project, onEdit, refreshCandidates, sourceSession }: {
   sourceSession: SourceSession
@@ -19,14 +15,10 @@ export function Workbench({ project, onEdit, refreshCandidates, sourceSession }:
   refreshCandidates: () => Promise<Project | undefined>
 }) {
   const [selected, setSelected] = useState(() => new Set<string>())
-  const [groups, setGroups] = useState<CandidateGroup[]>([])
-  const [active, setActive] = useState(0)
-  const [hidden, setHidden] = useState(false)
+  const workspace = useCandidateWorkspace()
   const [editingInstructions, setEditingInstructions] = useState(false)
   useEffect(() => {
     const leave = () => {
-      setGroups([])
-      setHidden(false)
       setEditingInstructions(false)
       setSelected(new Set())
     }
@@ -43,46 +35,33 @@ export function Workbench({ project, onEdit, refreshCandidates, sourceSession }:
     })
   }, [project.icons])
 
-  function begin(original?: Icon) {
-    setGroups([...groups, { id: (groups.at(-1)?.id ?? 0) + 1, original }])
-    setActive(groups.length)
-    setHidden(false)
-  }
-
-  function clear() {
-    setGroups(groups.filter((_, i) => i !== active))
-    setActive(Math.max(0, active - 1))
-  }
-
   function selectTarget(target: Icon) {
     setSelected(new Set([target.id]))
   }
 
-  const generation = (hidden || !groups.some(group => !group.original)) && (
-    <button className="lib-action generation" onClick={() => hidden ? setHidden(false) : begin()}>
-      <Sparkles size={16} aria-hidden />{hidden ? '查看候选' : '生成图标'}
-    </button>
+  const current = selected.size === 1 ? project.icons.find(icon => selected.has(icon.id)) : undefined
+  const active = workspace.active
+  const generation = (
+    <>
+      <button className="lib-action generation" onClick={workspace.generate}>
+        <Sparkles size={16} aria-hidden />生成图标
+      </button>
+      {workspace.hidden && active !== undefined && (
+        <button className="lib-action" onClick={() => workspace.show(active)}>查看候选</button>
+      )}
+    </>
   )
-  const switchGroup = groups.length > 1 && (
-    <select aria-label="切换候选组" value={active} onChange={event => setActive(Number(event.target.value))}>
-      {groups.map(({ original, id }, i) => (
-        <option key={id} value={i}>第 {id} 组 · {original
-          ? project.icons.find(icon => icon.id === original.id)?.name ?? '已删除'
-          : '生成图标'}</option>
-      ))}
-    </select>
-  )
+  const sessions = workspace.generation === undefined ? workspace.edits : [{ id: workspace.generation }, ...workspace.edits]
   return (
     <main className="workbench">
       <Library project={project} sourceSession={sourceSession} onEdit={onEdit}
         selected={selected} setSelected={setSelected} generation={generation}
-        comparing={!hidden && groups.length > 0} onHideCandidates={() => setHidden(true)} onModify={begin}>
-        {locate => groups.map(({ id, original }, index) => (
-          <CandidatePanel key={id} icons={project.icons} original={original} refresh={refreshCandidates}
+        comparing={workspace.open} onHideCandidates={workspace.hide} onModify={icon => workspace.edit(icon, icon)}>
+        {locate => sessions.map(({ id }) => (
+          <CandidatePanel key={id} id={id} workspace={workspace} selectedIcon={current}
+            icons={project.icons} refresh={refreshCandidates}
             aiInstructions={project.aiInstructions} onOpenInstructions={() => setEditingInstructions(true)}
-            visibility={active !== index ? 'inactive' : hidden ? 'hidden' : 'open'}
-            switchGroup={active === index ? switchGroup : null} onHide={() => setHidden(true)} onClear={clear}
-            onReturn={target => { locate(target.id); setHidden(true) }}
+            onReturn={target => { locate(target.id); workspace.hide() }}
             onReplace={onEdit && (async (target, svg) => {
               const latest = await refreshCandidates()
               if (!latest) return
@@ -93,11 +72,11 @@ export function Workbench({ project, onEdit, refreshCandidates, sourceSession }:
               selectTarget(next.updated)
               return next.updated
             })}
-            onAdopt={onEdit && (async candidates => {
+            onAdopt={onEdit && (async (candidates, original) => {
               const latest = await refreshCandidates()
               if (!latest) return
-              const current = original && latest.icons.find(icon => icon.id === original.id)
-              const next = importIcons(latest, current ? [{ ...candidates[0], name: current.name }] : candidates)
+              const current = original && (latest.icons.find(icon => icon.id === original.id) ?? original)
+              const next = importIcons(latest, current ? [{ name: current.name, svg: candidates[0].svg }] : candidates)
               if (!next) return '项目的字体码位已耗尽，请在新项目中入库。'
               onEdit(next, latest)
               const added = next.icons.slice(latest.icons.length)
