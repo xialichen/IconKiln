@@ -74,6 +74,7 @@ export interface Project {
   icons: Icon[]
   markSets: MarkSet[]
   activeMarkSetId: string
+  aiInstructions?: string
   exportSettings?: ExportSettings
   codepoints: Record<number, string>
   history?: ProjectHistory

@@ -1,0 +1,45 @@
+.instructions-dialog {
+  width: min(548px, 94vw);
+  max-height: calc(100dvh - 32px);
+  border: 0;
+  padding: clamp(16px, 4vw, 24px);
+  border-radius: 16px;
+  color: var(--ink);
+  box-shadow: 0 20px 72px #30231530;
+}
+.instructions-dialog::backdrop { background: #241f194d }
+.instructions-dialog h2 { font-size: 20px }
+.instructions-dialog [role=alert] { color: #b43724; font-size: 13px }
+.ai-instructions { margin-top: 10px; font-size: 13px; color: var(--muted) }
+.ai-instructions textarea {
+  display: block;
+  width: 100%;
+  margin-block: 10px 6px;
+  padding: 10px 12px;
+  resize: vertical;
+  border: 1px solid #d9d9d7;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.instructions-actions, .instructions-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.instructions-actions { justify-content: flex-end; margin-top: 18px }
+.instructions-options { justify-content: space-between }
+.ai-instructions .instructions-options button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: #a3390f;
+  padding: 5px;
+  border-radius: 6px;
+}
+.instructions-options button:enabled:hover { background: var(--accent-soft) }
+.instructions-options button:disabled { color: var(--muted); cursor: default; opacity: .6 }

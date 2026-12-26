@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ChevronRight, CircleAlert, CircleCheck, Folders, LoaderCircle, Sparkles } from 'lucide-react'
 import { importIcons } from './library/addIcon'
+import { AiInstructionsDialog } from './model/AiInstructions'
 import { CandidatePanel } from './model/CandidatePanel'
 import type { SourceSession } from './library/SourceEditor'
 import { Library } from './library/Library'
@@ -21,10 +22,12 @@ export function Workbench({ project, onEdit, refreshCandidates, sourceSession }:
   const [groups, setGroups] = useState<CandidateGroup[]>([])
   const [active, setActive] = useState(0)
   const [hidden, setHidden] = useState(false)
+  const [editingInstructions, setEditingInstructions] = useState(false)
   useEffect(() => {
     const leave = () => {
       setGroups([])
       setHidden(false)
+      setEditingInstructions(false)
       setSelected(new Set())
     }
     window.addEventListener('pagehide', leave)
@@ -76,6 +79,7 @@ export function Workbench({ project, onEdit, refreshCandidates, sourceSession }:
         comparing={!hidden && groups.length > 0} onHideCandidates={() => setHidden(true)} onModify={begin}>
         {locate => groups.map(({ id, original }, index) => (
           <CandidatePanel key={id} icons={project.icons} original={original} refresh={refreshCandidates}
+            aiInstructions={project.aiInstructions} onOpenInstructions={() => setEditingInstructions(true)}
             visibility={active !== index ? 'inactive' : hidden ? 'hidden' : 'open'}
             switchGroup={active === index ? switchGroup : null} onHide={() => setHidden(true)} onClear={clear}
             onReturn={target => { locate(target.id); setHidden(true) }}
@@ -102,6 +106,10 @@ export function Workbench({ project, onEdit, refreshCandidates, sourceSession }:
             })} />
         ))}
       </Library>
+      {editingInstructions && (
+        <AiInstructionsDialog instructions={project.aiInstructions} onClose={() => setEditingInstructions(false)}
+          onSave={onEdit && (aiInstructions => onEdit({ ...project, aiInstructions }))} />
+      )}
     </main>
   )
 }

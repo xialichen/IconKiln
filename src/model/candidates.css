@@ -123,6 +123,8 @@
 .candidate-recipient .candidate-plain { color: #a3390f; font-weight: 600 }
 .candidate-permission { justify-content: space-between; flex-wrap: wrap }
 .candidate-permission .candidate-plain { padding: 3px 0; font-size: 12px }
+.candidate-permission .instructions-open { display: flex; gap: 4px }
+.instructions-open span { color: var(--muted); font-weight: 400 }
 .candidate-recipient bdi { color: var(--ink) }
 .candidate-recipient p { font-size: 12px }
 .candidate-compose button { margin-left: auto }
@@ -146,6 +148,11 @@
 @media (max-width: 790px) {
   .candidate-panel { width: 100%; order: -1; border-left: 0; border-bottom: 1px solid var(--line); --inset: 14px }
   .candidate-cards { grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)) }
+}
+
+@media (max-width: 390px) {
+  .candidate-permission { gap: 4px }
+  .instructions-open svg { display: none }
 }
 
 .candidate-card small { position: absolute; top: 6px; left: 8px; color: var(--muted); font-size: 11px }

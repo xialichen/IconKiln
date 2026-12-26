@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { LockKeyhole, Minus, Plus, SlidersHorizontal, Sparkles, Square, WandSparkles, X } from 'lucide-react'
+import { LockKeyhole, Minus, Plus, ScrollText, SlidersHorizontal, Sparkles, Square, WandSparkles, X } from 'lucide-react'
 import { graphicVersion, type Icon } from '../projects/project'
 import { svgImage } from '../svg/check'
 import { generate, type Candidate, type Capability, type GenerationInput } from './generate'
@@ -45,6 +45,8 @@ function Preview({ candidate, source, label }: { candidate: Candidate; source?: 
 
 interface CandidateProps {
   icons: Icon[]
+  aiInstructions?: string
+  onOpenInstructions: () => void
   refresh: () => Promise<unknown>
   original?: Icon
   switchGroup: ReactNode
@@ -56,7 +58,8 @@ interface CandidateProps {
   onAdopt?: (candidates: Candidate[]) => Promise<Icon[] | string | undefined>
 }
 
-export function CandidatePanel({ icons, refresh, original, switchGroup, visibility, onHide, onClear, onAdopt, onReplace, onReturn }: CandidateProps) {
+export function CandidatePanel({ icons, aiInstructions, onOpenInstructions, refresh, original, switchGroup,
+  visibility, onHide, onClear, onAdopt, onReplace, onReturn }: CandidateProps) {
   const { connection, key, signal, dialog: settings, access, changeGrant, grantNotice, record } = useModel()
   const clearTitle = useId()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -164,7 +167,7 @@ export function CandidatePanel({ icons, refresh, original, switchGroup, visibili
     try {
       if (canRead) library.current = referenceLookup(icons, key.trim(), capability === 'tools', verify)
       await generate({
-        ...input, connection, capability, lookup: library.current?.lookup, key: key.trim(),
+        ...input, aiInstructions, connection, capability, lookup: library.current?.lookup, key: key.trim(),
         signal: request, verify, record, report, deliver, beforeDelivery: original && refresh,
       })
     } catch {
@@ -287,6 +290,9 @@ export function CandidatePanel({ icons, refresh, original, switchGroup, visibili
       <div className="candidate-recipient">
         {connection && <p>接收方　<bdi>{connection.model}</bdi> · <bdi>{connection.endpoint}</bdi></p>}
         <div className="candidate-row candidate-permission">
+          <button className="candidate-plain instructions-open" aria-haspopup="dialog" onClick={onOpenInstructions}>
+            <ScrollText size={14} aria-hidden />项目 AI 指令<span>· {aiInstructions ? '自定义' : '默认'}</span>
+          </button>
           {connection?.model && (
             <button className="candidate-plain" disabled={!access && busy} onClick={() => changeGrant(!access)}
               title={access ? '立即停止查库。已发送的资料无法收回。' : '可按需查看全库名称、图片和 SVG 源码。授权本身不会发送图标。'}>
@@ -299,10 +305,10 @@ export function CandidatePanel({ icons, refresh, original, switchGroup, visibili
         {!ready ? (
           <p>{connection?.model ? '请填写本页密钥。' : '请先连接模型。'}</p>
         ) : (
-          <p>{capability === 'text' ? '不使用工具或图片，无法自主查库，仍可生成和修改指定 SVG。'
-            : capability === 'source' ? '不发送图片。可按授权查名称和库内 SVG，可能产生多次调用费用。'
-            : canRead ? '可查看全库名称、图片和源码，可能产生多次调用费用。'
-            : '模型可按需试画，可能产生多次调用费用。'}</p>
+          <p>{capability === 'text' ? '仅文本模式无法查库，不使用工具或图片。仍可修改指定 SVG。'
+            : !canRead ? '未授权查库，模型不能自选参考图。多次调用可能额外计费。'
+            : capability === 'source' ? '可参考图标名称和库内 SVG，不发送图片。可能产生多次调用费用。'
+            : '可按需查看图标名称、图片和 SVG，可能产生多次调用费用。'}</p>
         )}
       </div>
       {round && (

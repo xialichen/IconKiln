@@ -8,7 +8,7 @@ function maintenance(marked: boolean) {
 }
 
 type LegacyBackup = Pick<BackupFile, 'kind' | 'version'> & {
-  project: Omit<BackupFile['project'], 'activeMarkSetId'>
+  project: Omit<BackupFile['project'], 'activeMarkSetId' | 'aiInstructions'>
   icons: (Pick<BackupFile['icons'][number], 'id' | 'name' | 'codepoint' | 'svg'> & { marked: boolean })[]
   history: {
     current: number
@@ -45,7 +45,7 @@ export function upgradeV1(input: unknown): BackupFile {
 }
 
 type OldIcon = Pick<Icon, 'id' | 'name' | 'codepoint' | 'svg' | 'graphicId'> & { marked?: boolean }
-type OldProject = Omit<Project, 'icons' | 'history' | 'markSets' | 'activeMarkSetId'> & {
+type OldProject = Omit<Project, 'icons' | 'history' | 'markSets' | 'activeMarkSetId' | 'aiInstructions'> & {
   icons: OldIcon[]
   history?: {
     current: number

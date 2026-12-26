@@ -202,6 +202,7 @@ test('随包 JSON 引导到工作台，高版本或缺少设置的项目备份�
   await reject(page, JSON.parse(strFromU8(bundle['icons.json'])), /随包 JSON.*工作台/)
   await reject(page, { ...data, version: 3 }, /新版/)
   await reject(page, { ...data, project: { ...data.project, sourceId: 'a' } }, /来源/)
+  await reject(page, { ...data, project: { ...data.project, aiInstructions: { grant: true } } }, /项目 AI 指令/)
   data.project.exportSettings = { ...data.project.exportSettings, grant: true }
   await reject(page, data, /设置/)
   delete data.project.exportSettings

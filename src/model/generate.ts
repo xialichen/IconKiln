@@ -1,4 +1,5 @@
 import { libraryTools, type ToolResult } from './libraryTools'
+import { systemInstructions } from './instructions'
 import { checkSvg, drawSvg } from '../svg/check'
 import { chatCompletion, containsKey, type Connection, type SendResult } from './chat'
 
@@ -32,6 +33,7 @@ export interface GenerationInput {
 export type Capability = 'tools' | 'source' | 'text'
 
 interface Task extends GenerationInput {
+  aiInstructions?: string
   connection: Connection
   key: string
   capability: Capability
@@ -96,8 +98,6 @@ async function render(args: unknown, { signal, verify, key }: Task): Promise<Too
   }
 }
 
-const instructions = '根据用户要求创作多个独立的 SVG 图标。使用完整的 SVG 源码，不引入外部资源或脚本。可直接交稿，工具均为可选。最终交稿只回复 JSON {"candidates":[{"name":"图标名","svg":"完整 SVG 源码"}]}。'
-
 async function deliverItems(items: unknown[], { key, signal, verify, deliver, report, beforeDelivery }: Task, references: Set<string>) {
   await beforeDelivery?.()
   verify()
@@ -130,13 +130,15 @@ async function deliverItems(items: unknown[], { key, signal, verify, deliver, re
 }
 
 export async function generate(task: Task) {
-  const { connection, key, prompt, source, signal, report, verify } = task
+  const { connection, key, prompt, source, signal, report, verify, aiInstructions, lookup } = task
   const content = source ? `请修改图标「${source.name}」\n${source.svg}\n修改要求\n${prompt}` : prompt
   if (containsKey(content, key)) return report('请移除需求或指定图形中的密钥，未发送请求。')
-  const messages: unknown[] = [{ role: 'system', content: instructions }, { role: 'user', content }]
+  if (aiInstructions && containsKey(aiInstructions, key)) return report('请移除项目 AI 指令中的密钥，未发送请求。')
   const imagesAllowed = task.capability === 'tools'
-  const { lookup } = task
+  const instructions = systemInstructions(aiInstructions, !!lookup, imagesAllowed)
+  const messages: unknown[] = [{ role: 'system', content: instructions }, { role: 'user', content }]
   const sent = [source ? '修改需求 · ' + source.name + ' · SVG 源码' : '生成需求']
+  sent.push(aiInstructions ? '项目 AI 指令（自定义）' : '项目 AI 指令（默认）')
   const tools = task.capability === 'text' ? undefined : [
     deliveryTool, ...(imagesAllowed ? [renderTool] : []), ...(lookup ? libraryTools(imagesAllowed) : []),
   ]

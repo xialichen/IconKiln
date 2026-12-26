@@ -22,6 +22,7 @@ export function snapshot(project: Project) {
     kind: 'iconkiln.project', version: 2,
     project: {
       sourceId: project.sourceId ?? project.id, name: project.name, color: colorOf(project).id,
+      ...(project.aiInstructions !== undefined && { aiInstructions: project.aiInstructions }),
       exportSettings: project.exportSettings ?? defaultExportSettings,
       codepoints: project.codepoints, order: project.icons.map(index), activeMarkSetId: project.activeMarkSetId,
     },

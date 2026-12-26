@@ -15,3 +15,7 @@ Triage uses the default five labels. See `docs/agents/triage-labels.md`.
 ### Domain docs
 
 IconKiln uses a single-context layout. See `docs/agents/domain.md`.
+
+### Live model tests
+
+真实模型测试使用 Windows 凭据管理器中的 `IconKiln/Test/DeepSeek` 和 `IconKiln/Test/OpenAI`。用 `npm run test:live -- check` 检查可用性，实际调用和复验方法见 [docs/agents/live-models.md](docs/agents/live-models.md)。不要打印、复制或提交密钥。

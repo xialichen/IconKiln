@@ -187,6 +187,10 @@ test('查库授权按连接和项目隔离，逐次核对发送记录、项目�
   const panel = await prepare(page, service)
   const allow = panel.getByRole('button', { name: '允许按需查阅当前项目图标库' })
   const prompt = '画一块海蓝色地砖'
+  const instructions = '每枚图标留出四像素间距'
+  await panel.getByRole('button', { name: /项目 AI 指令/ }).click()
+  await page.getByRole('textbox', { name: '项目 AI 指令' }).fill(instructions)
+  await page.getByRole('button', { name: '保存指令' }).click()
   async function request(name: string, allowed: boolean) {
     const count = service.requests.length
     service.replies.push(
@@ -199,6 +203,7 @@ test('查库授权按连接和项目隔离，逐次核对发送记录、项目�
     const sent = service.requests.slice(count)
     expect(sent.length).toBe(2)
     const [initial, followup] = sent
+    expect(JSON.parse(initial.body).messages[0].content).toContain(instructions)
     expect(initial.body).not.toMatch(/privateTile|#701399|data:image/)
     expect(initial.body.includes('browse_icons')).toBe(allowed)
     expect(followup.body.includes('privateTile')).toBe(allowed)
@@ -227,6 +232,7 @@ test('查库授权按连接和项目隔离，逐次核对发送记录、项目�
   await configureModel(page, service)
   await request('back', true)
   const project = await backup(page, 'authorized.json')
+  expect(JSON.parse(project).project.aiInstructions).toBe(instructions)
   await openExport(page)
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出 SVG ZIP' }).click()
@@ -234,6 +240,7 @@ test('查库授权按连接和项目隔离，逐次核对发送记录、项目�
   await (await download).saveAs(path)
   const files = unzipSync(await readFile(path))
   expect(Object.keys(files).sort()).toEqual(['adopted.svg', 'icons.json', 'privateTile.svg', 'ring.svg'])
+  for (const bytes of Object.values(files)) expect(strFromU8(bytes)).not.toContain(instructions)
   for (const item of [project, ...Object.values(files).map(bytes => strFromU8(bytes))]) {
     for (const value of [key, prompt, service.address, 'fixture-model', 'second-model']) expect(item).not.toContain(value)
   }

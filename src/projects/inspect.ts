@@ -16,10 +16,13 @@ function isName(value: unknown) {
 export function inspect(data: BackupFile, source: 'backup' | 'local') {
   fields(data, ['kind', 'version', 'project', 'icons', 'history'], '项目备份')
   check(data.kind === 'iconkiln.project' && data.version === 2, '无法还原项目快照。')
-  fields(data.project, ['sourceId', 'name', 'color', 'exportSettings', 'codepoints', 'order', 'activeMarkSetId'], '项目')
-  const { sourceId, name, color, exportSettings } = data.project
+  fields(data.project, ['sourceId', 'name', 'color', 'exportSettings', 'codepoints', 'order', 'activeMarkSetId'],
+    '项目', ['aiInstructions'])
+  const { sourceId, name, color, exportSettings, aiInstructions } = data.project
   check(isId(sourceId), '项目来源标识无效。')
   check(isName(name) && projectColors.some(item => item.id === color), '项目名称或颜色无效。')
+  check(aiInstructions === undefined || (typeof aiInstructions === 'string' && aiInstructions.trim()),
+    '项目 AI 指令无效。')
   const settings = ['scope', 'prefix', 'suffix', 'codepointSuffix']
   if (typeof exportSettings?.perIconClass === 'boolean') settings.push('perIconClass')
   fields(exportSettings, settings, '导出设置')

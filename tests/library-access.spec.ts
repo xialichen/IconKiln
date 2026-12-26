@@ -96,6 +96,7 @@ test('不能看图时按授权查名称和库内 SVG，服务只收到指定结�
   await panel.getByRole('button', { name: '生成候选' }).click()
   await expect.poll(() => service.requests.length).toBe(2)
   const first = JSON.parse(service.requests[0].body)
+  expect(first.messages[0].content).toContain('读取参考图的 SVG 源码，不能查看图片')
   const advertised = first.tools.map((item: { function: { name: string } }) => item.function.name)
   expect(advertised).toEqual(expect.arrayContaining(['search_icons', 'get_icon']))
   expect(advertised).not.toContain('render_svg')

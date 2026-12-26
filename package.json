@@ -12,7 +12,8 @@
     "prebuild": "node scripts/notices.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:live": "node scripts/test-live-models.mjs"
   },
   "dependencies": {
     "canvaskit-wasm": "0.42.0",

@@ -43,6 +43,9 @@
 .projects form { display: grid; gap: 20px }
 .projects dialog h2 { font-size: 20px }
 .projects dialog p { overflow-wrap: anywhere; line-height: 1.8 }
+.project-instructions { min-width: 0; border-top: 1px solid var(--line); padding-top: 14px }
+.project-instructions summary { cursor: pointer; font-weight: 550 }
+.project-instructions summary span { font-size: 13px; font-weight: 400; color: var(--muted) }
 .projects input[type="text"] {
   display: block;
   margin-top: 8px;

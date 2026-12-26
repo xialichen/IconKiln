@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
+import { AiInstructionsField } from '../model/AiInstructions'
+import { customInstructions, defaultAiInstructions } from '../model/instructions'
 import { clearProjectGrants } from '../model/grants'
 import { colorOf, createProject, projectColors, projectUrl, type Project } from './project'
 import { BackupButton } from './BackupButton'
@@ -27,8 +29,9 @@ export function ProjectDialog({ action, onClose, onSave, onDelete }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(original?.name ?? '')
   const [color, setColor] = useState(colorOf(original))
+  const [instructions, setInstructions] = useState(original?.aiInstructions ?? defaultAiInstructions)
   const [state, setState] = useState<'ready' | 'pending' | 'failed' | ProjectConflict | DatabaseUpgrade>('ready')
-  const changes = { name: name.trim(), color: color.id }
+  const changes = { name: name.trim(), color: color.id, aiInstructions: customInstructions(instructions) }
   const busy = state === 'pending'
   const conflict = state instanceof Error
   const locked = busy || conflict
@@ -41,7 +44,7 @@ export function ProjectDialog({ action, onClose, onSave, onDelete }: Props) {
     setState('pending')
     try {
       if (action.kind === 'create') {
-        const project = createProject(name.trim(), color.id)
+        const project = { ...createProject(changes.name, changes.color), aiInstructions: changes.aiInstructions }
         await addProject(project)
         location.assign(projectUrl(project))
         return
@@ -86,6 +89,10 @@ export function ProjectDialog({ action, onClose, onSave, onDelete }: Props) {
                 </label>
               ))}
             </fieldset>
+            <details className="project-instructions">
+              <summary>项目 AI 指令 <span>· {changes.aiInstructions ? '自定义' : '默认'}</span></summary>
+              <AiInstructionsField value={instructions} onChange={setInstructions} disabled={locked} />
+            </details>
           </>
         )}
         {conflict && <p role="alert">{state instanceof DatabaseUpgrade ? state.message

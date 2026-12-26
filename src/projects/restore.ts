@@ -83,14 +83,14 @@ async function readFile(file: File, progress: Progress) {
 
 export async function restoreBackup(file: File, progress: Progress) {
   const { data, history } = await readFile(file, progress)
-  const { name, color, sourceId, codepoints, exportSettings } = data.project
+  const { name, color, sourceId, codepoints, exportSettings, aiInstructions } = data.project
   // 同一事务内重新核对同名、同源项目，避免两个页面同时恢复时取得相同副本名。
   return withProjects<Project>('readwrite', (store, finish) => {
     const request = store.getAll()
     request.onsuccess = () => {
       const copy = createProject(copyName(name, sourceId, request.result), color)
       const project = {
-        ...copy, sourceId, exportSettings, codepoints,
+        ...copy, sourceId, exportSettings, aiInstructions, codepoints,
         history, icons: history.nodes[history.current].icons,
         markSets: history.nodes[history.current].markSets, activeMarkSetId: data.project.activeMarkSetId,
       }
